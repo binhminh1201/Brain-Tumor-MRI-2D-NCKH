@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Slide Minh Họa Phân Công NCKH - U Não MRI 2D</title>
+<style>
+    * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+    }
+    body {
+        font-family: "Segoe UI", Arial, sans-serif;
+        background-color: #f3f4f6;
+        color: #111827;
+        height: 100vh;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+    }
+    .deck {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+    }
+    .slide {
+        display: none;
+        width: 100%;
+        max-width: 1180px;
+        height: 86vh;
+        background: #ffffff;
+        border: 2px solid #d1d5db;
+        border-radius: 8px;
+        padding: 36px 48px;
+        flex-direction: column;
+        justify-content: space-between;
+    }
+    .slide.active {
+        display: flex;
+    }
+    .slide-header {
+        border-bottom: 2px solid #111827;
+        padding-bottom: 12px;
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+    }
+    .slide-header h1 {
+        font-size: 26px;
+        font-weight: 700;
+        color: #111827;
+    }
+    .slide-tag {
+        font-size: 14px;
+        font-weight: 600;
+        color: #4b5563;
+        background: #e5e7eb;
+        padding: 4px 10px;
+        border-radius: 4px;
+    }
+    .slide-body {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 24px;
+        padding: 16px 0;
+    }
+    .row {
+        display: flex;
+        align-items: stretch;
+        justify-content: center;
+        gap: 20px;
+    }
+    .center-row {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+    }
+    .box {
+        border: 2px solid #374151;
+        border-radius: 6px;
+        padding: 18px 20px;
+        background: #ffffff;
+        flex: 1;
+    }
+    .box-muted {
+        background: #f9fafb;
+        border-color: #9ca3af;
+    }
+    .box-focus {
+        border-width: 2.5px;
+        border-color: #1d4ed8;
+        background: #f8fafc;
+    }
+    .box h2 {
+        font-size: 19px;
+        margin-bottom: 10px;
+        color: #111827;
+        border-bottom: 1px solid #e5e7eb;
+        padding-bottom: 6px;
+    }
+    .box ul {
+        padding-left: 20px;
+        line-height: 1.65;
+        font-size: 16px;
+    }
+    .node {
+        border: 2px solid #111827;
+        border-radius: 6px;
+        padding: 14px 18px;
+        text-align: center;
+        background: #ffffff;
+        min-width: 155px;
+    }
+    .node strong {
+        display: block;
+        font-size: 16px;
+        margin-bottom: 4px;
+    }
+    .node span {
+        font-size: 13.5px;
+        color: #4b5563;
+    }
+    .arrow {
+        font-size: 26px;
+        font-weight: bold;
+        color: #374151;
+        user-select: none;
+    }
+    .code-pill {
+        font-family: Consolas, monospace;
+        background: #f3f4f6;
+        border: 1px solid #d1d5db;
+        padding: 2px 7px;
+        border-radius: 4px;
+        font-size: 14.5px;
+    }
+    .slide-footer {
+        border-top: 1px solid #d1d5db;
+        padding-top: 12px;
+        display: flex;
+        justify-content: space-between;
+        font-size: 15px;
+        color: #374151;
+    }
+    .u-diagram {
+        display: grid;
+        grid-template-columns: 1fr 1.1fr 1fr;
+        gap: 16px;
+        align-items: center;
+        border: 2px solid #e5e7eb;
+        border-radius: 8px;
+        padding: 20px;
+        background: #fafafa;
+    }
+    .u-col {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+    .u-step {
+        border: 2px solid #1f2937;
+        background: #fff;
+        padding: 10px 14px;
+        border-radius: 5px;
+        text-align: center;
+        font-size: 15px;
+    }
+    .u-skip {
+        text-align: center;
+        font-size: 14px;
+        color: #1d4ed8;
+        font-weight: 600;
+        border-top: 2px dashed #1d4ed8;
+        padding-top: 4px;
+        margin: 8px 0;
+    }
+    .u-bottom {
+        border: 2.5px solid #1d4ed8;
+        background: #eff6ff;
+        padding: 14px;
+        border-radius: 6px;
+        text-align: center;
+        margin-top: 28px;
+    }
+    .controls {
+        height: 52px;
+        background: #ffffff;
+        border-top: 1px solid #d1d5db;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 20px;
+    }
+    button {
+        padding: 6px 18px;
+        font-size: 15px;
+        font-weight: 600;
+        border: 1.5px solid #111827;
+        background: #ffffff;
+        border-radius: 4px;
+        cursor: pointer;
+    }
+    button:hover {
+        background: #f3f4f6;
+    }
+    .counter {
+        font-size: 15px;
+        font-weight: 600;
+        min-width: 70px;
+        text-align: center;
+    }
+</style>
+</head>
+<body>
+
+<div class="deck">
+
+    <!-- SLIDE 1: BỨC TRANH CHUNG -->
+    <div class="slide active">
+        <div class="slide-header">
+            <h1>1. BỨC TRANH TỔNG THỂ DỰ ÁN (3 MẢNH GHÉP)</h1>
+            <span class="slide-tag">Tổng quan hệ thống</span>
+        </div>
+
+        <div class="slide-body">
+            <div class="center-row">
+                <div class="node" style="background:#f9fafb; min-width:220px;">
+                    <strong>ĐẦU VÀO (INPUT)</strong>
+                    <span>Ảnh MRI Não 2D (256 × 256)<br/>3.564 ảnh & Mask thật</span>
+                </div>
+                <div class="arrow">➔</div>
+                <div class="node" style="background:#eff6ff; border-color:#1d4ed8; min-width:220px;">
+                    <strong>MÔ HÌNH HỌC SÂU 2D</strong>
+                    <span>Trích xuất Feature &<br/>Bộ tham số <code class="code-pill">state_dict</code></span>
+                </div>
+                <div class="arrow">➔</div>
+                <div class="node" style="background:#f9fafb; min-width:220px;">
+                    <strong>ĐẦU RA (OUTPUT)</strong>
+                    <span>1. Nhãn loại u (>90%)<br/>2. Viền khối u (>80%)</span>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="box box-focus">
+                    <h2>👤 MẢNG 1 (BẠN A): PHÂN LOẠI — CNN</h2>
+                    <ul>
+                        <li><strong>Câu hỏi giải quyết:</strong> Ảnh này thuộc loại u nào trong 4 lớp?</li>
+                        <li><strong>Trọng tâm:</strong> Mạng tích chập <strong>CNN</strong> (<code class="code-pill">BasicCNN</code>, <code class="code-pill">ResNet18</code>, <code class="code-pill">MobileNetV2</code>).</li>
+                        <li><strong>Giải thích AI:</strong> Bản đồ nhiệt <strong>Grad-CAM</strong>.</li>
+                    </ul>
+                </div>
+
+                <div class="box box-focus">
+                    <h2>👤 MẢNG 2 (BẠN B): KHOANH VÙNG — U-NET</h2>
+                    <ul>
+                        <li><strong>Câu hỏi giải quyết:</strong> Khối u nằm ở những pixel nào, rộng bao nhiêu?</li>
+                        <li><strong>Trọng tâm:</strong> Lọc nét <strong>CLAHE</strong> + Mạng chữ U (<strong>2D U-Net</strong>).</li>
+                        <li><strong>Đo lường:</strong> Hàm lỗi & chỉ số <strong>Dice Score / IoU</strong>.</li>
+                    </ul>
+                </div>
+
+                <div class="box box-muted">
+                    <h2>👑 MẢNG 3 (NHÓM TRƯỞNG): NÉN & BIÊN</h2>
+                    <ul>
+                        <li><strong>Câu hỏi giải quyết:</strong> Chạy mượt trên máy yếu như thế nào?</li>
+                        <li><strong>Trọng tâm:</strong> Ghép Đa nhiệm + Nén <code class="code-pill">ONNX (FP32/INT8)</code> tìm <strong>Điểm vàng</strong>.</li>
+                        <li><strong>Triển khai:</strong> Thiết bị biên & App Demo.</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="slide-footer">
+            <span>Phạm vi cố định: 100% Ảnh MRI 2D cắt lát (256 × 256)</span>
+            <span>Dùng phím ⬅ ➡ để chuyển slide</span>
+        </div>
+    </div>
+
+    <!-- SLIDE 2: CÔNG VIỆC CỦA BẠN A (CNN) -->
+    <div class="slide">
+        <div class="slide-header">
+            <h1>2. MẢNG CỦA BẠN A: PHÂN LOẠI 4 LỚP U (MẠNG CNN & GRAD-CAM)</h1>
+            <span class="slide-tag">Nhiệm vụ Thành viên 1</span>
+        </div>
+
+        <div class="slide-body">
+            <div class="center-row">
+                <div class="node">
+                    <strong>Ảnh MRI 2D</strong>
+                    <span>256 × 256</span>
+                </div>
+                <div class="arrow">➔</div>
+                <div class="node">
+                    <strong>Tích chập (Conv2d)</strong>
+                    <span>Kính lúp 3×3 tìm cạnh, khối sáng</span>
+                </div>
+                <div class="arrow">➔</div>
+                <div class="node">
+                    <strong>Gộp (MaxPool2d)</strong>
+                    <span>Thu nhỏ dần: 256 ➔ 16</span>
+                </div>
+                <div class="arrow">➔</div>
+                <div class="node">
+                    <strong>Linear + Softmax</strong>
+                    <span>Ra 4 tỷ lệ % (Tổng = 100%)</span>
+                </div>
+                <div class="arrow">➔</div>
+                <div class="node" style="border-color:#1d4ed8; background:#eff6ff;">
+                    <strong>Kết luận Loại U</strong>
+                    <span>No tumor / Glioma /<br/>Meningioma / Pituitary</span>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="box">
+                    <h2>1. So sánh 3 Kiến trúc CNN (Từ cơ bản đến nhẹ)</h2>
+                    <ul>
+                        <li><code class="code-pill">BasicCNN2D</code>: Mạng 4 lớp tự xây (hiểu gốc rễ tích chập).</li>
+                        <li><code class="code-pill">ResNet18</code>: Mạng chuẩn trung bình (Baseline).</li>
+                        <li><code class="code-pill">MobileNetV2</code>: Dùng <strong>Tích chập tách chiều</strong> (nhẹ ~2.2M tham số, đạt <strong>Accuracy > 90%</strong>).</li>
+                    </ul>
+                </div>
+
+                <div class="box">
+                    <h2>2. Mở hộp đen bằng Bản đồ nhiệt Grad-CAM</h2>
+                    <ul>
+                        <li>Trích xuất độ kích hoạt ở tầng tích chập cuối cùng.</li>
+                        <li>Tô màu vùng mô mà mô hình nhìn vào để kết luận loại u.</li>
+                        <li>Phân tích <strong>Confusion Matrix</strong> (những ca đoán đúng & đoán nhầm).</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="slide-footer">
+            <span>📂 File phụ trách: <code class="code-pill">src/models/classifiers.py</code> | <code class="code-pill">scripts/train_cls.py</code> | <code class="code-pill">src/utils/gradcam.py</code></span>
+            <span>🎯 Đầu ra: Bảng 1 (Accuracy, F1) + Ảnh Grad-CAM</span>
+        </div>
+    </div>
+
+    <!-- SLIDE 3: CÔNG VIỆC CỦA BẠN B (U-NET) -->
+    <div class="slide">
+        <div class="slide-header">
+            <h1>3. MẢNG CỦA BẠN B: LÀM NÉT CLAHE & KHOANH VÙNG U (2D U-NET)</h1>
+            <span class="slide-tag">Nhiệm vụ Thành viên 2</span>
+        </div>
+
+        <div class="slide-body">
+            <div class="u-diagram">
+                <div class="u-col">
+                    <div style="text-align:center; font-weight:700; margin-bottom:4px;">1. NHÁNH TRÁI (ENCODER)</div>
+                    <div class="u-step">Ảnh qua CLAHE (256 × 256)</div>
+                    <div style="text-align:center;">⬇ <em>Tích chập + MaxPool (Thu nhỏ)</em></div>
+                    <div class="u-step">Bản đồ đặc trưng (128 ➔ 64 ➔ 32)</div>
+                </div>
+
+                <div class="u-col">
+                    <div class="u-skip">Đường nối tắt (Skip Connections)<br/>➔ Giữ nguyên độ sắc nét của viền u ➔</div>
+                    <div class="u-bottom">
+                        <strong>2. ĐÁY CHỮ U (BOTTLENECK 16 × 16)</strong><br/>
+                        <span style="font-size:14px;">Chứa đặc trưng cô đọng nhất của khối u</span>
+                    </div>
+                </div>
+
+                <div class="u-col">
+                    <div style="text-align:center; font-weight:700; margin-bottom:4px;">3. NHÁNH PHẢI (DECODER)</div>
+                    <div class="u-step" style="border-color:#1d4ed8; background:#eff6ff;"><strong>Mặt nạ Mask (256 × 256)</strong><br/><span style="font-size:13px;">Pixel = 1 (Vùng u) | Pixel = 0 (Não lành)</span></div>
+                    <div style="text-align:center;">⬆ <em>Giải tích chập / Phóng to</em></div>
+                    <div class="u-step">Khôi phục kích thước (32 ➔ 64 ➔ 128)</div>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="box">
+                    <h2>1. Tiền xử lý CLAHE & Chống Data Bias</h2>
+                    <ul>
+                        <li>Cân bằng sáng cục bộ từng ô 8×8 giúp ranh giới khối u nổi rõ.</li>
+                        <li>Giảm hiện tượng lệch độ sáng giữa các máy chụp MRI.</li>
+                    </ul>
+                </div>
+
+                <div class="box">
+                    <h2>2. Hàm mất mát & Độ đo chồng lấp vùng u (Dice Score)</h2>
+                    <ul>
+                        <li>Vùng u chỉ chiếm 2%–5% diện tích ảnh (mất cân bằng với nền đen).</li>
+                        <li>Đo độ trùng khớp giữa vùng AI tô (A) và bác sĩ vẽ (B): <strong>Dice = 2|A ∩ B| / (|A| + |B|) > 80%</strong>.</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="slide-footer">
+            <span>📂 File phụ trách: <code class="code-pill">src/dataset.py</code> | <code class="code-pill">src/models/unet_2d.py</code> | <code class="code-pill">src/utils/losses.py</code> | <code class="code-pill">scripts/train_seg.py</code></span>
+            <span>🎯 Đầu ra: Ảnh CLAHE + Bảng 2 (Dice, IoU) + Ảnh viền u</span>
+        </div>
+    </div>
+
+    <!-- SLIDE 4: ĐIỂM HỢP NHẤT CỦA CẢ NHÓM -->
+    <div class="slide">
+        <div class="slide-header">
+            <h1>4. CÁCH GHÉP NỐI CÔNG VIỆC CỦA 3 NGƯỜI Ở ĐÍCH ĐẾN</h1>
+            <span class="slide-tag">Hợp nhất hệ thống</span>
+        </div>
+
+        <div class="slide-body">
+            <div class="center-row">
+                <div class="node" style="min-width:230px;">
+                    <strong>Mạng U-Net (Bạn B)</strong>
+                    <span>Nhánh Trái + Nhánh Phải<br/>(Vẽ viền khối u 256×256)</span>
+                </div>
+                <div class="arrow">+</div>
+                <div class="node" style="min-width:230px;">
+                    <strong>Nhánh CNN (Bạn A)</strong>
+                    <span>Gắn vào Đáy chữ U (Bottleneck)<br/>(Phân loại 4 lớp u)</span>
+                </div>
+                <div class="arrow">=</div>
+                <div class="node" style="border-color:#1d4ed8; background:#eff6ff; min-width:270px;">
+                    <strong>Lightweight Multi-Task U-Net</strong>
+                    <span>Chỉ 0.99M tham số (3.76 MB)<br/>Chạy 1 lần ra cả Viền u & Loại u</span>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="box">
+                    <h2>Bước tiếp nhận của Nhóm trưởng: Tìm "Điểm vàng" Nén mô hình</h2>
+                    <ul>
+                        <li>Nhận file từ điển tham số <code class="code-pill">state_dict (.pth)</code> đã huấn luyện từ Bạn A & Bạn B.</li>
+                        <li>Chuyển sang chuẩn <code class="code-pill">.onnx</code> và nén lượng tử hóa (<code class="code-pill">FP32 ➔ FP16 / INT8</code>).</li>
+                        <li>Khảo sát sự đánh đổi giữa <strong>Dung lượng (giảm từ 118 MB ➔ 1–3.7 MB)</strong>, <strong>Tốc độ CPU (36 ms/ảnh)</strong> và <strong>Độ chính xác</strong>.</li>
+                    </ul>
+                </div>
+
+                <div class="box box-muted">
+                    <h2>Lợi ích khi lên Bảo vệ trước Hội đồng NCKH</h2>
+                    <ul>
+                        <li><strong>Ai cũng có phần thực nghiệm riêng:</strong> Bảng 1 (Bạn A) — Bảng 2 (Bạn B) — Bảng 3 (Nhóm trưởng).</li>
+                        <li><strong>Hiểu chéo công việc của nhau:</strong> Nửa trái U-Net của Bạn B chính là CNN của Bạn A.</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="slide-footer">
+            <span>Sản phẩm chung: 01 Mô hình <code class="code-pill">.onnx</code> tối ưu + 01 App Chẩn đoán + 01 Báo cáo & Bài báo</span>
+            <span></span>
+        </div>
+    </div>
+
+    <!-- SLIDE 5: HÀNH ĐỘNG TUẦN NÀY -->
+    <div class="slide">
+        <div class="slide-header">
+            <h1>5. MỤC TIÊU TUẦN NÀY (ĐI CHẬM MÀ CHẮC)</h1>
+            <span class="slide-tag">Kế hoạch hành động</span>
+        </div>
+
+        <div class="slide-body">
+            <div class="row">
+                <div class="box">
+                    <h2>Bước 1: Đồng bộ Code & Dữ liệu thật</h2>
+                    <ul>
+                        <li>Kéo code mới nhất về máy:<br/><code class="code-pill">git pull origin main</code></li>
+                        <li>Chuẩn bị bộ 3.564 ảnh MRI thật:<br/><code class="code-pill">python scripts/prepare_data.py --download-real</code></li>
+                    </ul>
+                </div>
+
+                <div class="box box-focus">
+                    <h2>Bước 2: Bạn A chạy thử nhánh Phân loại</h2>
+                    <ul>
+                        <li>Đọc hiểu cấu trúc 4 lớp trong <code class="code-pill">src/models/classifiers.py</code>.</li>
+                        <li>Chạy lệnh train đầu tiên:<br/><code class="code-pill">python scripts/train_cls.py --model basic_cnn --epochs 10</code></li>
+                    </ul>
+                </div>
+
+                <div class="box box-focus">
+                    <h2>Bước 3: Bạn B chạy thử nhánh Khoanh vùng</h2>
+                    <ul>
+                        <li>Đọc hiểu hàm CLAHE & chữ U trong <code class="code-pill">src/models/unet_2d.py</code>.</li>
+                        <li>Chạy lệnh train đầu tiên:<br/><code class="code-pill">python scripts/train_seg.py --model light_multitask_unet --epochs 10</code></li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="slide-footer">
+            <span>Cuối tuần: Họp 30 phút xem kết quả chạy lần đầu và giải đáp thắc mắc code</span>
+            <span>Hoàn tất phân công</span>
+        </div>
+    </div>
+
+</div>
+
+<div class="controls">
+    <button onclick="prevSlide()">⬅ Slide trước</button>
+    <span class="counter" id="slideCounter">1 / 5</span>
+    <button onclick="nextSlide()">Slide tiếp ➡</button>
+</div>
+
+<script>
+    const slides = document.querySelectorAll('.slide');
+    const counter = document.getElementById('slideCounter');
+    let current = 0;
+
+    function showSlide(index) {
+        if (index < 0) index = 0;
+        if (index >= slides.length) index = slides.length - 1;
+        slides[current].classList.remove('active');
+        current = index;
+        slides[current].classList.add('active');
+        counter.textContent = (current + 1) + ' / ' + slides.length;
+    }
+
+    function nextSlide() { showSlide(current + 1); }
+    function prevSlide() { showSlide(current - 1); }
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
+            nextSlide();
+        } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+            prevSlide();
+        }
+    });
+</script>
+
+</body>
+</html>
