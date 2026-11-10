@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Slide Minh Họa Phân Công NCKH - U Não MRI 2D</title>
+<title>Slide Minh Họa 3 Đầu Mục Công Việc NCKH - U Não MRI 2D</title>
 <style>
     * {
         box-sizing: border-box;
@@ -98,7 +98,7 @@
         background: #f8fafc;
     }
     .box h2 {
-        font-size: 19px;
+        font-size: 18px;
         margin-bottom: 10px;
         color: #111827;
         border-bottom: 1px solid #e5e7eb;
@@ -107,7 +107,7 @@
     .box ul {
         padding-left: 20px;
         line-height: 1.65;
-        font-size: 16px;
+        font-size: 15.5px;
     }
     .node {
         border: 2px solid #111827;
@@ -138,7 +138,7 @@
         border: 1px solid #d1d5db;
         padding: 2px 7px;
         border-radius: 4px;
-        font-size: 14.5px;
+        font-size: 14px;
     }
     .slide-footer {
         border-top: 1px solid #d1d5db;
@@ -221,10 +221,10 @@
 
 <div class="deck">
 
-    <!-- SLIDE 1: BỨC TRANH CHUNG -->
+    <!-- SLIDE 1: TỔNG QUAN 3 ĐẦU MỤC -->
     <div class="slide active">
         <div class="slide-header">
-            <h1>1. BỨC TRANH TỔNG THỂ DỰ ÁN (3 MẢNH GHÉP)</h1>
+            <h1>1. BỨC TRANH TỔNG THỂ DỰ ÁN (3 ĐẦU MỤC CÔNG VIỆC)</h1>
             <span class="slide-tag">Tổng quan hệ thống</span>
         </div>
 
@@ -248,27 +248,27 @@
 
             <div class="row">
                 <div class="box box-focus">
-                    <h2>👤 MẢNG 1 (BẠN A): PHÂN LOẠI — CNN</h2>
+                    <h2>ĐẦU MỤC 1: PHÂN LOẠI — MẠNG CNN</h2>
                     <ul>
-                        <li><strong>Câu hỏi giải quyết:</strong> Ảnh này thuộc loại u nào trong 4 lớp?</li>
+                        <li><strong>Mục tiêu:</strong> Ảnh này thuộc loại u nào trong 4 lớp?</li>
                         <li><strong>Trọng tâm:</strong> Mạng tích chập <strong>CNN</strong> (<code class="code-pill">BasicCNN</code>, <code class="code-pill">ResNet18</code>, <code class="code-pill">MobileNetV2</code>).</li>
                         <li><strong>Giải thích AI:</strong> Bản đồ nhiệt <strong>Grad-CAM</strong>.</li>
                     </ul>
                 </div>
 
                 <div class="box box-focus">
-                    <h2>👤 MẢNG 2 (BẠN B): KHOANH VÙNG — U-NET</h2>
+                    <h2>ĐẦU MỤC 2: KHOANH VÙNG — MẠNG U-NET</h2>
                     <ul>
-                        <li><strong>Câu hỏi giải quyết:</strong> Khối u nằm ở những pixel nào, rộng bao nhiêu?</li>
+                        <li><strong>Mục tiêu:</strong> Khối u nằm ở những pixel nào, rộng bao nhiêu?</li>
                         <li><strong>Trọng tâm:</strong> Lọc nét <strong>CLAHE</strong> + Mạng chữ U (<strong>2D U-Net</strong>).</li>
                         <li><strong>Đo lường:</strong> Hàm lỗi & chỉ số <strong>Dice Score / IoU</strong>.</li>
                     </ul>
                 </div>
 
                 <div class="box box-muted">
-                    <h2>👑 MẢNG 3 (NHÓM TRƯỞNG): NÉN & BIÊN</h2>
+                    <h2>ĐẦU MỤC 3: TỐI ƯU HÓA & THIẾT BỊ BIÊN</h2>
                     <ul>
-                        <li><strong>Câu hỏi giải quyết:</strong> Chạy mượt trên máy yếu như thế nào?</li>
+                        <li><strong>Mục tiêu:</strong> Chạy mượt trên máy cấu hình hạn chế thế nào?</li>
                         <li><strong>Trọng tâm:</strong> Ghép Đa nhiệm + Nén <code class="code-pill">ONNX (FP32/INT8)</code> tìm <strong>Điểm vàng</strong>.</li>
                         <li><strong>Triển khai:</strong> Thiết bị biên & App Demo.</li>
                     </ul>
@@ -282,11 +282,11 @@
         </div>
     </div>
 
-    <!-- SLIDE 2: CÔNG VIỆC CỦA BẠN A (CNN) -->
+    <!-- SLIDE 2: ĐẦU MỤC 1 - CNN -->
     <div class="slide">
         <div class="slide-header">
-            <h1>2. MẢNG CỦA BẠN A: PHÂN LOẠI 4 LỚP U (MẠNG CNN & GRAD-CAM)</h1>
-            <span class="slide-tag">Nhiệm vụ Thành viên 1</span>
+            <h1>2. ĐẦU MỤC 1: PHÂN LOẠI 4 LỚP U (MẠNG CNN & GRAD-CAM)</h1>
+            <span class="slide-tag">Đầu mục 1</span>
         </div>
 
         <div class="slide-body">
@@ -339,16 +339,16 @@
         </div>
 
         <div class="slide-footer">
-            <span>📂 File phụ trách: <code class="code-pill">src/models/classifiers.py</code> | <code class="code-pill">scripts/train_cls.py</code> | <code class="code-pill">src/utils/gradcam.py</code></span>
+            <span>📂 Module kỹ thuật: <code class="code-pill">src/models/classifiers.py</code> | <code class="code-pill">scripts/train_cls.py</code> | <code class="code-pill">src/utils/gradcam.py</code></span>
             <span>🎯 Đầu ra: Bảng 1 (Accuracy, F1) + Ảnh Grad-CAM</span>
         </div>
     </div>
 
-    <!-- SLIDE 3: CÔNG VIỆC CỦA BẠN B (U-NET) -->
+    <!-- SLIDE 3: ĐẦU MỤC 2 - U-NET -->
     <div class="slide">
         <div class="slide-header">
-            <h1>3. MẢNG CỦA BẠN B: LÀM NÉT CLAHE & KHOANH VÙNG U (2D U-NET)</h1>
-            <span class="slide-tag">Nhiệm vụ Thành viên 2</span>
+            <h1>3. ĐẦU MỤC 2: LÀM NÉT CLAHE & KHOANH VÙNG U (2D U-NET)</h1>
+            <span class="slide-tag">Đầu mục 2</span>
         </div>
 
         <div class="slide-body">
@@ -396,27 +396,27 @@
         </div>
 
         <div class="slide-footer">
-            <span>📂 File phụ trách: <code class="code-pill">src/dataset.py</code> | <code class="code-pill">src/models/unet_2d.py</code> | <code class="code-pill">src/utils/losses.py</code> | <code class="code-pill">scripts/train_seg.py</code></span>
+            <span>📂 Module kỹ thuật: <code class="code-pill">src/dataset.py</code> | <code class="code-pill">src/models/unet_2d.py</code> | <code class="code-pill">src/utils/losses.py</code> | <code class="code-pill">scripts/train_seg.py</code></span>
             <span>🎯 Đầu ra: Ảnh CLAHE + Bảng 2 (Dice, IoU) + Ảnh viền u</span>
         </div>
     </div>
 
-    <!-- SLIDE 4: ĐIỂM HỢP NHẤT CỦA CẢ NHÓM -->
+    <!-- SLIDE 4: ĐIỂM HỢP NHẤT 3 ĐẦU MỤC -->
     <div class="slide">
         <div class="slide-header">
-            <h1>4. CÁCH GHÉP NỐI CÔNG VIỆC CỦA 3 NGƯỜI Ở ĐÍCH ĐẾN</h1>
+            <h1>4. CÁCH GHÉP NỐI 3 ĐẦU MỤC CÔNG VIỆC Ở ĐÍCH ĐẾN</h1>
             <span class="slide-tag">Hợp nhất hệ thống</span>
         </div>
 
         <div class="slide-body">
             <div class="center-row">
                 <div class="node" style="min-width:230px;">
-                    <strong>Mạng U-Net (Bạn B)</strong>
+                    <strong>Đầu mục 2 (U-Net)</strong>
                     <span>Nhánh Trái + Nhánh Phải<br/>(Vẽ viền khối u 256×256)</span>
                 </div>
                 <div class="arrow">+</div>
                 <div class="node" style="min-width:230px;">
-                    <strong>Nhánh CNN (Bạn A)</strong>
+                    <strong>Đầu mục 1 (CNN)</strong>
                     <span>Gắn vào Đáy chữ U (Bottleneck)<br/>(Phân loại 4 lớp u)</span>
                 </div>
                 <div class="arrow">=</div>
@@ -428,9 +428,9 @@
 
             <div class="row">
                 <div class="box">
-                    <h2>Bước tiếp nhận của Nhóm trưởng: Tìm "Điểm vàng" Nén mô hình</h2>
+                    <h2>Trọng tâm Đầu mục 3: Tìm "Điểm vàng" Nén mô hình</h2>
                     <ul>
-                        <li>Nhận file từ điển tham số <code class="code-pill">state_dict (.pth)</code> đã huấn luyện từ Bạn A & Bạn B.</li>
+                        <li>Nhận file từ điển tham số <code class="code-pill">state_dict (.pth)</code> đã huấn luyện từ Đầu mục 1 & 2.</li>
                         <li>Chuyển sang chuẩn <code class="code-pill">.onnx</code> và nén lượng tử hóa (<code class="code-pill">FP32 ➔ FP16 / INT8</code>).</li>
                         <li>Khảo sát sự đánh đổi giữa <strong>Dung lượng (giảm từ 118 MB ➔ 1–3.7 MB)</strong>, <strong>Tốc độ CPU (36 ms/ảnh)</strong> và <strong>Độ chính xác</strong>.</li>
                     </ul>
@@ -439,8 +439,8 @@
                 <div class="box box-muted">
                     <h2>Lợi ích khi lên Bảo vệ trước Hội đồng NCKH</h2>
                     <ul>
-                        <li><strong>Ai cũng có phần thực nghiệm riêng:</strong> Bảng 1 (Bạn A) — Bảng 2 (Bạn B) — Bảng 3 (Nhóm trưởng).</li>
-                        <li><strong>Hiểu chéo công việc của nhau:</strong> Nửa trái U-Net của Bạn B chính là CNN của Bạn A.</li>
+                        <li><strong>Dữ liệu thực nghiệm rõ ràng:</strong> Bảng 1 (Phân loại) — Bảng 2 (Khoanh vùng) — Bảng 3 (Nén ONNX).</li>
+                        <li><strong>Mối liên kết chặt chẽ:</strong> Nửa trái U-Net của Đầu mục 2 chính là nền tảng CNN của Đầu mục 1.</li>
                     </ul>
                 </div>
             </div>
@@ -452,11 +452,11 @@
         </div>
     </div>
 
-    <!-- SLIDE 5: HÀNH ĐỘNG TUẦN NÀY -->
+    <!-- SLIDE 5: KẾ HOẠCH HÀNH ĐỘNG -->
     <div class="slide">
         <div class="slide-header">
-            <h1>5. MỤC TIÊU TUẦN NÀY (ĐI CHẬM MÀ CHẮC)</h1>
-            <span class="slide-tag">Kế hoạch hành động</span>
+            <h1>5. KẾ HOẠCH HÀNH ĐỘNG TUẦN NÀY (ĐI CHẬM MÀ CHẮC)</h1>
+            <span class="slide-tag">Kế hoạch triển khai</span>
         </div>
 
         <div class="slide-body">
@@ -470,7 +470,7 @@
                 </div>
 
                 <div class="box box-focus">
-                    <h2>Bước 2: Bạn A chạy thử nhánh Phân loại</h2>
+                    <h2>Bước 2: Triển khai Đầu mục 1 (Phân loại)</h2>
                     <ul>
                         <li>Đọc hiểu cấu trúc 4 lớp trong <code class="code-pill">src/models/classifiers.py</code>.</li>
                         <li>Chạy lệnh train đầu tiên:<br/><code class="code-pill">python scripts/train_cls.py --model basic_cnn --epochs 10</code></li>
@@ -478,7 +478,7 @@
                 </div>
 
                 <div class="box box-focus">
-                    <h2>Bước 3: Bạn B chạy thử nhánh Khoanh vùng</h2>
+                    <h2>Bước 3: Triển khai Đầu mục 2 (Khoanh vùng)</h2>
                     <ul>
                         <li>Đọc hiểu hàm CLAHE & chữ U trong <code class="code-pill">src/models/unet_2d.py</code>.</li>
                         <li>Chạy lệnh train đầu tiên:<br/><code class="code-pill">python scripts/train_seg.py --model light_multitask_unet --epochs 10</code></li>
@@ -488,8 +488,8 @@
         </div>
 
         <div class="slide-footer">
-            <span>Cuối tuần: Họp 30 phút xem kết quả chạy lần đầu và giải đáp thắc mắc code</span>
-            <span>Hoàn tất phân công</span>
+            <span>Cuối tuần: Họp 30 phút xem kết quả chạy lần đầu và giải đáp thắc mắc</span>
+            <span>Hoàn tất tổng quan 3 đầu mục</span>
         </div>
     </div>
 
