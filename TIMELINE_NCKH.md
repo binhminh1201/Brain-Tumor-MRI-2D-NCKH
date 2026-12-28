@@ -128,6 +128,10 @@
   - Nâng cấp [app/main_app.py](file:///d:/ComputerVision/app/main_app.py) (Streamlit) hỗ trợ tải trực tiếp hồ sơ `.mat` Figshare (tự hiển thị nhãn bác sĩ, `PID` và viền Ground-Truth so sánh với U-Net + Grad-CAM).
   - Xây dựng [app/desktop_app.py](file:///d:/ComputerVision/app/desktop_app.py) (Tkinter + kéo-thả tùy chọn `tkinterdnd2` + ONNX Runtime CPU 100% offline, **không phụ thuộc PyTorch**), tự động nhận diện cả 2 chế độ: **Multi-Task U-Net ONNX** (~37 ms/ảnh, vừa phân loại vừa khoanh vùng + đo diện tích u) và **Classifier ONNX** (~7.4 ms/ảnh).
   - Bổ sung [scripts/run_desktop_app.bat](file:///d:/ComputerVision/scripts/run_desktop_app.bat), [scripts/build_desktop_exe.bat](file:///d:/ComputerVision/scripts/build_desktop_exe.bat) (PyInstaller loại trừ `torch/streamlit`), và cập nhật [scripts/export_and_benchmark_onnx.py](file:///d:/ComputerVision/scripts/export_and_benchmark_onnx.py) tự động nạp checkpoint `best_*.pth` đã huấn luyện khi xuất ONNX.
+- **Xây dựng Hệ thống Thiết bị Biên 2 Chế Độ (Dual-Mode Edge AI — `edge/`) phục vụ minh họa cả 2 hướng triển khai trên cùng 1 smartphone ARM64 (`Redmi Note 8`, Snapdragon 665, 4 GB RAM):**
+  - [edge/edge_app.py](file:///d:/ComputerVision/edge/edge_app.py): Server HTTP/REST thuần Python + ONNX Runtime (**0% PyTorch**) cho phép chuyển đổi trực tiếp giữa **Chế độ 1 (Smartphone On-Device Offline, full CPU)** và **Chế độ 2 (Giả lập Vi máy tính nhúng SBC / LAN Server có khóa luồng CPU 1/2/4 threads, Telemetry RAM/Nhiệt độ SoC & Inference Log thời gian thực)**, kèm sẵn bảng phân tích ưu/nhược điểm & định hướng khắc phục từng hướng ngay trên giao diện thuyết trình.
+  - [edge/edge_benchmark.py](file:///d:/ComputerVision/edge/edge_benchmark.py): Tự động đo Latency trung bình, P95, FPS, RAM RSS và nhiệt độ SoC theo từng mốc luồng CPU (`1T / 2T / 4T / Auto`) và xuất CSV cho bài báo.
+  - [edge/setup_termux_edge.sh](file:///d:/ComputerVision/edge/setup_termux_edge.sh) & [scripts/deploy_to_android.ps1](file:///d:/ComputerVision/scripts/deploy_to_android.ps1): Đóng gói & đẩy 1 lệnh qua ADB sang `/sdcard/BrainTumorEdge/` (kèm model `.onnx` + 4 ảnh MRI mẫu đủ 4 lớp `.mat`/`.png`).
 
 #### 2. Những gì ĐANG TRIỂN KHAI (In Progress 🔄)
 - Sẵn sàng bước vào huấn luyện chính thức Giai đoạn 2 (`scripts/train_cls.py`) và Giai đoạn 3–4 (`scripts/train_seg.py`) trên bộ 3.564 ảnh & Mask vừa tái chuẩn hóa bằng GPU **NVIDIA Quadro T1000**.
@@ -151,4 +155,4 @@
 | **GĐ 3** | Huấn luyện Khoanh vùng U-Net 2D & Tìm "Điểm vàng" nén mô hình | ⏳ **Chưa làm** | Sẵn sàng chạy `train_seg.py` trên dữ liệu vừa chuẩn hóa |
 | **GĐ 4** | Tích hợp Đa nhiệm + Đo diện tích u + Bản đồ nhiệt Grad-CAM | ✅ **Khung code xong** | Đã đồng bộ `mri_io.py`, `gradcam.py`, `metrics.py`; chờ trọng số thật |
 | **GĐ 5** | Xuất chuẩn ONNX (tự nạp checkpoint), nén INT8 & Mở rộng Federated Learning | 🔄 **Đã xong bước 1** | `export_and_benchmark_onnx.py` đã tự nạp `best_*.pth`; chờ chạy lại sau train |
-| **GĐ 6** | Ứng dụng Nguyên mẫu (Web + Desktop `.exe` Offline) & Viết Báo cáo tổng kết | 🔄 **Đang triển khai** | Đã xong Web App (`main_app.py`) + Desktop Offline (`desktop_app.py`, `.mat`, `.bat`) |
+| **GĐ 6** | Ứng dụng Nguyên mẫu (Web + Desktop `.exe` + Edge 2 chế độ) & Viết Báo cáo | 🔄 **Đang triển khai** | Đã xong Web (`main_app.py`), Desktop `.exe` (`desktop_app.py`) & Edge 2 chế độ (`edge/`) |

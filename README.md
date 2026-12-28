@@ -47,7 +47,12 @@ ComputerVision/
 │   ├── train_seg.py             # Huấn luyện mô hình khoanh vùng & đa nhiệm U-Net 2D
 │   ├── export_and_benchmark_onnx.py # Xuất file .onnx (tự nạp checkpoint đã train), nén INT8 & xuất CSV Benchmark CPU
 │   ├── run_desktop_app.bat      # Mở nhanh App Desktop Offline (Tkinter + ONNX Runtime)
-│   └── build_desktop_exe.bat    # Đóng gói App Desktop thành file .exe chạy độc lập không cần Python/PyTorch
+│   ├── build_desktop_exe.bat    # Đóng gói App Desktop thành file .exe chạy độc lập không cần Python/PyTorch
+│   └── deploy_to_android.ps1    # Đẩy trọn bộ Edge 2 chế độ + model .onnx + ảnh mẫu sang điện thoại Android qua ADB
+├── edge/
+│   ├── edge_app.py              # Hệ thống Edge 2 chế độ (Smartphone On-Device <-> SBC LAN Server, 0% PyTorch)
+│   ├── edge_benchmark.py        # Đo Latency/P95/FPS/RAM/Nhiệt độ SoC theo các mức khóa luồng CPU (1T/2T/4T/Auto)
+│   └── setup_termux_edge.sh     # Script cài Debian ARM64 & chạy nhanh trên Termux Android
 ├── outputs/
 │   ├── checkpoints/             # Nơi lưu trọng số mô hình (.pth, .onnx)
 │   ├── figures/                 # Biểu đồ huấn luyện, ma trận nhầm lẫn, ảnh kết quả
@@ -166,6 +171,11 @@ Sau khi đã kích hoạt môi trường ảo `(.venv)`:
    # Chế độ 2 — App Desktop Offline chạy ONNX Runtime trên CPU (không cần PyTorch/Internet):
    python app/desktop_app.py
    # Hoặc bấm đúp scripts\run_desktop_app.bat | Đóng gói thành .exe bằng scripts\build_desktop_exe.bat
+
+   # Chế độ 3 — Hệ thống Thiết bị biên 2 Chế độ (Smartphone On-Device <-> SBC LAN Server):
+   python edge/edge_app.py --port 8000
+   # Đẩy sang điện thoại Android (Redmi Note 8 / ARM64) qua ADB:
+   powershell -ExecutionPolicy Bypass -File scripts\deploy_to_android.ps1
    ```
 
 ---
