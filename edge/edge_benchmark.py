@@ -37,7 +37,10 @@ def run_single_benchmark(onnx_path: Path, threads: int, runs: int = 25, warmup: 
     t_before = read_system_telemetry()
     session = ort.InferenceSession(str(onnx_path), opts, providers=["CPUExecutionProvider"])
     in_name = session.get_inputs()[0].name
-    is_mt = len(session.get_outputs()) >= 2
+    outputs_meta = session.get_outputs()
+    is_mt = len(outputs_meta) >= 2
+    is_seg_only = (not is_mt) and (len(outputs_meta[0].shape) == 4)
+    task_label = "MultiTask U-Net" if is_mt else ("Segmentation U-Net" if is_seg_only else "Classifier")
 
     dummy = np.random.randn(1, 3, IMAGE_SIZE[0], IMAGE_SIZE[1]).astype(np.float32)
     for _ in range(warmup):
@@ -63,7 +66,7 @@ def run_single_benchmark(onnx_path: Path, threads: int, runs: int = 25, warmup: 
     return {
         "Device_Arch": f"{platform.machine()} ({platform.system()})",
         "Model": onnx_path.name,
-        "Task": "MultiTask U-Net" if is_mt else "Classifier",
+        "Task": task_label,
         "Size_MB": round(onnx_path.stat().st_size / (1024.0 * 1024.0), 2),
         "Profile": profile_name,
         "Threads": threads if threads > 0 else (os.cpu_count() or 1),

@@ -26,19 +26,54 @@ def read_image_unicode_gray(path: Union[str, Path]) -> np.ndarray:
     return img
 
 
+def _read_h5_dataset_safe(ds) -> np.ndarray:
+    """
+    Đọc dataset HDF5 an toàn: dùng đường chuẩn `np.array(ds)`, nếu hệ thống thiếu plugin
+    giải nén gzip/deflate trong libhdf5 (gặp trên một số bản Termux Android) thì tự động
+    đọc chunk thô qua `read_direct_chunk` và giải nén bằng `zlib` chuẩn của Python.
+    """
+    try:
+        return np.array(ds)
+    except OSError:
+        import zlib
+
+        out = np.empty(ds.shape, dtype=ds.dtype)
+        for slc in ds.iter_chunks():
+            offset = tuple(s.start for s in slc)
+            _, raw = ds.id.read_direct_chunk(offset)
+            chunk_shape = tuple(s.stop - s.start for s in slc)
+            expected_bytes = int(np.prod(chunk_shape)) * ds.dtype.itemsize
+            data = raw if len(raw) == expected_bytes else zlib.decompress(raw)
+            chunk_arr = np.frombuffer(data, dtype=ds.dtype)
+            # HDF5 lưu chunk cố định kích thước ds.chunks; cắt đúng vùng hợp lệ ở biên nếu cần
+            if chunk_arr.size != int(np.prod(chunk_shape)) and ds.chunks is not None:
+                chunk_arr = chunk_arr.reshape(ds.chunks)
+                trim = tuple(slice(0, s.stop - s.start) for s in slc)
+                out[slc] = chunk_arr[trim]
+            else:
+                out[slc] = chunk_arr.reshape(chunk_shape)
+        return out
+
+
 def load_figshare_mat(path: Union[str, Path]) -> Tuple[np.ndarray, np.ndarray, Dict[str, str]]:
     """
     Đọc trực tiếp file .mat (HDF5) chuẩn Figshare Brain Tumor Dataset.
     Trả về: (image_float32, mask_uint8_0_255, metadata{'label', 'pid'}).
     """
+    import os
+    import tempfile
+
+    # Tránh lỗi HDF5 trên Termux Android khi thư mục plugin mặc định không tồn tại
+    if not os.environ.get("HDF5_PLUGIN_PATH"):
+        os.environ["HDF5_PLUGIN_PATH"] = tempfile.gettempdir()
     import h5py
 
     with h5py.File(str(path), "r") as f:
         cjdata = f["cjdata"]
-        image = np.array(cjdata["image"]).T.astype(np.float32)
-        mask = (np.array(cjdata["tumorMask"]).T > 0).astype(np.uint8) * 255
-        label_code = int(cjdata["label"][0][0])
-        pid_arr = np.array(cjdata["PID"]).flatten()
+        image = _read_h5_dataset_safe(cjdata["image"]).T.astype(np.float32)
+        mask = (_read_h5_dataset_safe(cjdata["tumorMask"]).T > 0).astype(np.uint8) * 255
+        label_code = int(_read_h5_dataset_safe(cjdata["label"])[0][0])
+        pid_arr = _read_h5_dataset_safe(cjdata["PID"]).flatten()
         pid = "".join(chr(int(x)) for x in pid_arr if int(x) > 0)
 
     meta = {

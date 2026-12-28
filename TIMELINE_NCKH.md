@@ -144,6 +144,39 @@
 
 ---
 
+### 🔹 PHIÊN 6 (Ngày 28/12/2026): Triển Khai Thực Tế & Đo Benchmark Phần Cứng Biên ARM64 Thật Trên Smartphone (`Xiaomi Redmi Note 8` — Snapdragon 665, 4 GB RAM)
+
+#### 1. Những gì ĐÃ LÀM ĐƯỢC (Completed ✅)
+- **Triển khai thành công Dual-Mode Edge AI chạy Native ARM64 trên `Xiaomi Redmi Note 8` (Snapdragon 665 `SM6125`, `aarch64`, 4 GB RAM, 0% PyTorch):**
+  - Xử lý triệt để 3 lỗi thực chiến khi đưa AI lên thiết bị biên Android/Termux:
+    1. Bỏ lớp giả lập `proot-distro` (gặp spinlock seccomp trên Android 17) → chuyển thẳng sang **Native Termux ARM64** (`onnxruntime 1.32.0`, `opencv 5.1.0`, `numpy`, `pillow`, `h5py` + nâng cấp `libc++`, `dbus`) giúp chạy sát phần cứng NEON ARM64 không overhead.
+    2. Viết cơ chế fallback thuần Python `zlib` đọc trực tiếp chunk HDF5 (`_read_h5_dataset_safe` trong [src/mri_io.py](file:///d:/ComputerVision/src/mri_io.py)) để giải nén ảnh `.mat` Figshare ngay cả khi `libhdf5` của thiết bị biên không cài sẵn plugin deflate.
+    3. Xác thực sống cả **2 Chế độ chuyển đổi** qua API LAN (`http://172.20.8.120:8000`) & USB forward (`127.0.0.1:8000`): đọc & vẽ viền thành công cả 3 hồ sơ `.mat` (`1.mat`, `709.mat`, `2135.mat`) lẫn `.png` ở các cấu hình `Smartphone Auto`, `SBC 2T`, `SBC 1T`.
+- **Thu thập Bảng Số Liệu Thực Nghiệm Phần Cứng Biên ARM64 Thật ([outputs/tables/edge_arm64_benchmark_redmi_note8.csv](file:///d:/ComputerVision/outputs/tables/edge_arm64_benchmark_redmi_note8.csv)):**
+
+| Mô hình 2D (`256×256`) | Dung lượng | 1T (Ultra-Low SBC) | 2T (≈ Orange Pi H618) | 4T (≈ Raspberry Pi 4) | Auto (8T Smartphone) | RAM RSS |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Standard 2D U-Net (Baseline Nặng)** | 118.37 MB | **11.514 ms** (0.1 FPS) | **5.881 ms** (0.2 FPS) | **3.175 ms** (0.3 FPS) | **3.176 ms** (0.3 FPS) | 409 MB |
+| **Lightweight Multi-Task 2D U-Net (Đề xuất · FP32)** | **3.76 MB** | **781 ms** (1.3 FPS) | **405 ms** (2.5 FPS) | **242 ms** (4.1 FPS) | **243 ms** (4.1 FPS) | **264 MB** |
+| **Lightweight Multi-Task 2D U-Net (Dynamic INT8)** | **1.03 MB** | 982 ms (1.0 FPS) | 630 ms (1.6 FPS) | 490 ms (2.0 FPS) | 489 ms (2.0 FPS) | **245 MB** |
+| **MobileNetV2 2D Classifier (FP32)** | 8.43 MB | 127 ms (7.9 FPS) | 67 ms (14.9 FPS) | **41 ms** (24.3 FPS) | **41 ms** (24.4 FPS) | 162 MB |
+| **Basic 4-Layer 2D CNN (FP32)** | 1.49 MB | 216 ms (4.6 FPS) | 111 ms (9.0 FPS) | 62 ms (16.0 FPS) | 62 ms (16.0 FPS) | 157 MB |
+
+  - **Nhận xét khoa học đắt giá rút ra từ đo đạc phần cứng thật:**
+    1. Trên thiết bị biên ARM64, mô hình đề xuất **Lightweight Multi-Task 2D U-Net (`3.76 MB`) nhanh hơn `Standard 2D U-Net (118 MB)` từ 13.1× đến 14.7×** (`242 ms` vs `3.175 ms` ở 4T; `781 ms` vs `11.514 ms` ở 1T), tiết kiệm **~35% RAM** (`264 MB` vs `409 MB`), nhiệt độ SoC giữ nguyên ổn định ở `37.0°C` — đồng thời thực hiện luôn **cả 2 tác vụ Phân loại + Khoanh vùng**.
+    2. Cũng xác nhận thực nghiệm trên ARM64 rằng **Dynamic INT8** giảm dung lượng file từ `3.76 MB` xuống `1.03 MB` (`-72.6%`) và giảm RAM thêm `~20 MB`, nhưng bị chậm hơn `FP32` (~2×) do overhead ép kiểu động → tạo động lực rõ ràng cho thực nghiệm **Static INT8 (QDQ) & FP16** ở bước tìm "Điểm vàng" Giai đoạn 5.
+
+#### 2. Những gì ĐANG TRIỂN KHAI (In Progress 🔄)
+- Dual-Mode Edge Server đã sẵn sàng chạy sống trên `Redmi Note 8` (`http://172.20.8.120:8000`); chờ thay thế bộ trọng số đã huấn luyện chính thức từ GPU Quadro T1000.
+
+#### 3. Những gì CHƯA LÀM ĐƯỢC / KẾ HOẠCH TIẾP THEO (Pending / Backlog ⏳)
+- [ ] **Vá `DiceLoss2D` (tách `Tumor-only Dice` vs `No-Tumor FP Rate`) + thêm `JPEG Compression Augmentation`** chống Data Bias trước khi train chính thức.
+- [ ] **Giai đoạn 2, 3, 4:** Huấn luyện chính thức trên GPU Quadro T1000 (`BasicCNN`, `MobileNetV2`, `ResNet18`, `StandardUNet`, `LightweightMultiTaskUNet`) và chấm chéo trên `Sartaj Testing` (394 ảnh JPG).
+- [ ] **Giai đoạn 5:** Dựng đường cong **"Điểm vàng" (Pareto Curve)** (`base_filters` + `FP32 / FP16 / Static-INT8 QDQ`) + mô phỏng `Federated Learning (FedAvg)` rồi đẩy lại file `.onnx` thật sang `Redmi Note 8`.
+- [ ] **Giai đoạn 6:** Đóng gói `.exe` + hoàn thiện Báo cáo tổng kết và Bài báo NCKH cấp trường.
+
+---
+
 ## 📊 III. BẢNG TỔNG HỢP TRẠNG THÁI CÁC HẠNG MỤC (MILESTONE TRACKER)
 
 | Giai đoạn | Hạng mục công việc | Trạng thái | Ghi chú / Kết quả |
@@ -155,4 +188,4 @@
 | **GĐ 3** | Huấn luyện Khoanh vùng U-Net 2D & Tìm "Điểm vàng" nén mô hình | ⏳ **Chưa làm** | Sẵn sàng chạy `train_seg.py` trên dữ liệu vừa chuẩn hóa |
 | **GĐ 4** | Tích hợp Đa nhiệm + Đo diện tích u + Bản đồ nhiệt Grad-CAM | ✅ **Khung code xong** | Đã đồng bộ `mri_io.py`, `gradcam.py`, `metrics.py`; chờ trọng số thật |
 | **GĐ 5** | Xuất chuẩn ONNX (tự nạp checkpoint), nén INT8 & Mở rộng Federated Learning | 🔄 **Đã xong bước 1** | `export_and_benchmark_onnx.py` đã tự nạp `best_*.pth`; chờ chạy lại sau train |
-| **GĐ 6** | Ứng dụng Nguyên mẫu (Web + Desktop `.exe` + Edge 2 chế độ) & Viết Báo cáo | 🔄 **Đang triển khai** | Đã xong Web (`main_app.py`), Desktop `.exe` (`desktop_app.py`) & Edge 2 chế độ (`edge/`) |
+| **GĐ 6** | Ứng dụng Nguyên mẫu (Web + Desktop `.exe` + Edge ARM64 2 chế độ) & Báo cáo | 🔄 **Đang triển khai** | Đã chạy & đo thực tế thành công trên `Redmi Note 8` (`242 ms` vs `3.175 ms` Baseline) |
