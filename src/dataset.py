@@ -40,6 +40,18 @@ __all__ = [
 ]
 
 
+def _apply_random_jpeg_2d(image: np.ndarray, p: float = 0.5, q_low: int = 70, q_high: int = 95) -> np.ndarray:
+    """Mô phỏng nén JPEG ngẫu nhiên lúc train để xóa dấu vết khác biệt giữa ảnh .mat (Figshare) và .jpg (Sartaj)."""
+    if np.random.rand() >= p:
+        return image
+    quality = int(np.random.randint(q_low, q_high + 1))
+    ok, enc = cv2.imencode(".jpg", image, [int(cv2.IMWRITE_JPEG_QUALITY), quality])
+    if not ok:
+        return image
+    dec = cv2.imdecode(enc, cv2.IMREAD_GRAYSCALE)
+    return dec if dec is not None else image
+
+
 def preprocess_mri_2d(
     image: np.ndarray,
     target_size: Tuple[int, int] = IMAGE_SIZE,
@@ -68,21 +80,27 @@ class BrainMRIClassificationDataset(Dataset):
         use_clahe: bool = True,
         augment: bool = False,
         normalize_imagenet: bool = True,
+        cache_in_ram: bool = True,
     ):
         self.root_dir = Path(root_dir)
         self.image_size = image_size
         self.use_clahe = use_clahe
         self.augment = augment
         self.normalize_imagenet = normalize_imagenet
+        self.cache_in_ram = cache_in_ram
 
         self.samples = []
+        self._cache = {}
         for label_idx, class_name in enumerate(CLASS_NAMES):
             class_dir = self.root_dir / class_name
             if not class_dir.exists():
                 continue
             for ext in ("*.png", "*.jpg", "*.jpeg"):
                 for img_path in sorted(class_dir.glob(ext)):
+                    idx = len(self.samples)
                     self.samples.append((img_path, label_idx))
+                    if self.cache_in_ram:
+                        self._cache[idx] = read_image_unicode_gray(img_path)
 
     def __len__(self) -> int:
         return len(self.samples)
@@ -102,11 +120,12 @@ class BrainMRIClassificationDataset(Dataset):
             fg_mask = image > 0
             aug = np.clip(image.astype(np.float32) * alpha + beta, 0, 255).astype(np.uint8)
             image = np.where(fg_mask, aug, 0).astype(np.uint8)
+        image = _apply_random_jpeg_2d(image, p=0.5, q_low=70, q_high=95)
         return image
 
     def __getitem__(self, idx: int) -> Tuple[torch.Tensor, int]:
         img_path, label = self.samples[idx]
-        image = read_image_unicode_gray(img_path)
+        image = self._cache[idx].copy() if idx in self._cache else read_image_unicode_gray(img_path)
 
         if self.augment:
             image = self._augment_2d(image)
@@ -133,6 +152,7 @@ class BrainMRISegmentationDataset(Dataset):
         use_clahe: bool = True,
         augment: bool = False,
         normalize_imagenet: bool = True,
+        cache_in_ram: bool = True,
     ):
         self.images_dir = Path(images_dir)
         self.masks_dir = Path(masks_dir)
@@ -141,8 +161,14 @@ class BrainMRISegmentationDataset(Dataset):
         self.use_clahe = use_clahe
         self.augment = augment
         self.normalize_imagenet = normalize_imagenet
+        self.cache_in_ram = cache_in_ram
 
         self.image_paths = sorted(list(self.images_dir.glob("*.png")) + list(self.images_dir.glob("*.jpg")))
+        self._cache = {}
+        if self.cache_in_ram:
+            for idx, img_path in enumerate(self.image_paths):
+                mask_path = self.masks_dir / img_path.name
+                self._cache[idx] = (read_image_unicode_gray(img_path), read_image_unicode_gray(mask_path))
 
     def __len__(self) -> int:
         return len(self.image_paths)
@@ -164,14 +190,18 @@ class BrainMRISegmentationDataset(Dataset):
             fg_mask = image > 0
             aug = np.clip(image.astype(np.float32) * alpha + beta, 0, 255).astype(np.uint8)
             image = np.where(fg_mask, aug, 0).astype(np.uint8)
+        image = _apply_random_jpeg_2d(image, p=0.5, q_low=70, q_high=95)
         return image, mask
 
     def __getitem__(self, idx: int) -> Tuple[torch.Tensor, torch.Tensor, int]:
         img_path = self.image_paths[idx]
-        mask_path = self.masks_dir / img_path.name
-
-        image = read_image_unicode_gray(img_path)
-        mask = read_image_unicode_gray(mask_path)
+        if idx in self._cache:
+            img_raw, mask_raw = self._cache[idx]
+            image, mask = img_raw.copy(), mask_raw.copy()
+        else:
+            mask_path = self.masks_dir / img_path.name
+            image = read_image_unicode_gray(img_path)
+            mask = read_image_unicode_gray(mask_path)
 
         if (image.shape[1], image.shape[0]) != self.image_size:
             image = cv2.resize(image, self.image_size, interpolation=cv2.INTER_AREA)

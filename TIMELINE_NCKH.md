@@ -177,6 +177,38 @@
 
 ---
 
+### 🔹 PHIÊN 7 (Ngày 28/12/2026): Hoàn Tất Giai Đoạn 2 — Huấn Luyện Đối Sánh 4 Mô Hình Phân Loại CNN 2D Trên GPU Quadro T1000 & Kiểm Định Chéo Chống Data Bias
+
+#### 1. Những gì ĐÃ LÀM ĐƯỢC (Completed ✅)
+- **Triển khai 3 nâng cấp thuật toán trước khi huấn luyện chính thức:**
+  1. Vá hàm mất mát [src/utils/losses.py](file:///d:/ComputerVision/src/utils/losses.py) (`DiceLoss2D` tự bỏ qua mask rỗng `no_tumor` để không gây phạt giả `1.0`/triệt tiêu gradient, để `BCEWithLogitsLoss` giám sát nền 0) và tách chỉ số [src/utils/metrics.py](file:///d:/ComputerVision/src/utils/metrics.py) thành **`Tumor-only Dice/IoU`** + **`No-Tumor FP Pixel Rate`**.
+  2. Bổ sung **Random JPEG Compression Augmentation (`quality 70–95`, `p=0.5`)** + **RAM-cache dataset** trong [src/dataset.py](file:///d:/ComputerVision/src/dataset.py) và `Weighted CrossEntropyLoss (label_smoothing=0.05)` trong [scripts/train_cls.py](file:///d:/ComputerVision/scripts/train_cls.py).
+  3. Xác định & xử lý lỗi tràn số `FP16 AMP` trên kiến trúc Turing `TU117` (NVIDIA Quadro T1000 không có Tensor Cores làm `MobileNetV2` bị `NaN` ở FP16) → chuyển mặc định sang **`FP32` thuần + `grad_clip(1.0)`** chạy ổn định tuyệt đối.
+- **Bảng Kết Quả Thực Nghiệm Huấn Luyện Phân Loại 4 Lớp Trên 3.564 Ảnh Thật ([outputs/tables/cls_results.csv](file:///d:/ComputerVision/outputs/tables/cls_results.csv)):**
+
+| Mô hình 2D (`256×256`) | Tham số | Checkpoint | Val Acc | **Test PID Acc (505 ảnh)** | **Test Macro-F1** | **Cross-Domain Sartaj JPG (394 ảnh)** | **Cross Macro-F1** |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`BasicCNN2D` (4 lớp tự xây)** | 0.390 M | 1.50 MB | 93.40% | **87.33%** | 87.37% | 40.86% | 35.43% |
+| **`MobileNetV2` (Nhẹ đề xuất)** | **2.229 M** | **8.74 MB** | 98.76% | **93.86%** | **93.28%** | **54.31%** (+8.62% vs `NaoU_App`) | **53.70%** |
+| **`ResNet18` (Trung bình)** | 11.179 M | 42.72 MB | 99.18% | **94.26%** | **93.79%** | **57.61%** (+11.92% vs `NaoU_App`) | **57.49%** |
+| **`ResNet50` (Baseline Nặng)** | 23.516 M | 90.01 MB | 99.18% | **95.05%** | **94.36%** | **58.63%** (+12.94% vs `NaoU_App`) | **58.91%** |
+
+  - **Đầu ra hình ảnh đã lưu tự động tại `outputs/figures/`:** 4 biểu đồ hội tụ (`curve_cls_*.png`) và 4 Ma trận nhầm lẫn (`cm_cls_*.png`) cho cả 4 mô hình.
+  - **2 phát hiện khoa học trọng tâm đưa vào Báo cáo NCKH:**
+    1. *Hiệu quả đánh đổi (Trade-off):* `MobileNetV2` (`2.23M`, `8.74 MB`) đạt **`93.86%`** trên tập Test chia chặt theo `PID` (vượt mục tiêu `>90%`), chỉ thua `ResNet50` (`95.05%`) đúng **`1.19%`** nhưng **nhẹ hơn 10.5 lần số tham số** và chạy **`41 ms` (`24.4 FPS`)** trên `Redmi Note 8`.
+    2. *Bằng chứng thực nghiệm Data Bias:* Chuẩn hóa đồng nhất + JPEG Augmentation giúp kéo độ chính xác ngoại miền trên `Sartaj JPG` từ `45.69%` (`NaoU_App`) lên `54.31%` (`MobileNetV2`) và `58.63%` (`ResNet50`). Tuy nhiên khoảng chênh còn lại giữa nội miền (`93.86%`) và ngoại miền (`54.31%`) chứng minh hiện tượng *Single-source Class Confounding* (khi 100% lớp `no_tumor` đến từ 1 nguồn `.jpg` khác với nguồn `.mat` của 3 lớp u) → tạo cơ sở khoa học thuyết phục cho định hướng học liên kết đa bệnh viện **Federated Learning (`FedAvg`)**.
+
+#### 2. Những gì ĐANG TRIỂN KHAI (In Progress 🔄)
+- Sẵn sàng chuyển sang **Bước 2 (GĐ 3 & 4):** Huấn luyện đối sánh `StandardUNet2D` vs `LightweightMultiTaskUNet2D` (`base_filters=32`) trên 3.564 cặp ảnh & Mask thật bằng GPU Quadro T1000.
+
+#### 3. Những gì CHƯA LÀM ĐƯỢC / KẾ HOẠCH TIẾP THEO (Pending / Backlog ⏳)
+- [ ] **Bước 2 (GĐ 3 & 4):** Chạy `scripts/train_seg.py` cho `light_multitask_unet` (`base_filters=32`) và `standard_unet`, đo `Tumor-only Dice > 80%`, `No-Tumor FP Rate` & `Grad-CAM Energy-in-Mask`.
+- [ ] **Bước 3 (GĐ 5 — Điểm vàng nén `state_dict`):** Quét `base_filters ∈ {8, 16, 24, 32}` + xuất `ONNX FP32 / FP16 / Static-INT8 (QDQ)` vẽ đường cong Pareto và đẩy trọng số thật sang **`Redmi Note 8`**.
+- [ ] **Bước 4 (GĐ 5B — Mở rộng):** Chạy mô phỏng `Federated Learning (FedAvg)` 3 bệnh viện theo `PID`.
+- [ ] **Giai đoạn 6:** Đóng gói `.exe` với trọng số thật & hoàn thiện Báo cáo tổng kết + Bài báo NCKH.
+
+---
+
 ## 📊 III. BẢNG TỔNG HỢP TRẠNG THÁI CÁC HẠNG MỤC (MILESTONE TRACKER)
 
 | Giai đoạn | Hạng mục công việc | Trạng thái | Ghi chú / Kết quả |
@@ -184,8 +216,8 @@
 | **GĐ 0** | Chốt đề tài, họp GVHD định hướng 4 tháng & Khởi tạo Git/Codebase | ✅ **Hoàn thành** | Đã họp GVHD (03/11): Chốt 3.564 ảnh 2D, Nén mô hình + Mở rộng FL |
 | **GĐ 1A** | Cài đặt `.venv` (Python 3.11 + CUDA GPU) & Kiểm thử luồng dữ liệu 2D | ✅ **Hoàn thành** | Đã nhận GPU Quadro T1000 & chạy thông suốt toàn bộ code |
 | **GĐ 1B** | Tải & Chuẩn hóa MRI 2D bệnh nhân thật (Percentile Clip + Brain Crop + Mask) | ✅ **Hoàn thành** | **3.564 ảnh & Mask 2D thật** (`Train: 2574`, `Val: 485`, `Test: 505`, `0/430` mask lỗi) |
-| **GĐ 2** | Nắm vững lý thuyết căn bản + Huấn luyện Phân loại CNN 2D trên dữ liệu thật | 🔄 **Đang triển khai** | Pipeline `ImageNet Norm` + chống Data Bias đã sẵn sàng để train thật |
-| **GĐ 3** | Huấn luyện Khoanh vùng U-Net 2D & Tìm "Điểm vàng" nén mô hình | ⏳ **Chưa làm** | Sẵn sàng chạy `train_seg.py` trên dữ liệu vừa chuẩn hóa |
+| **GĐ 2** | Nắm vững lý thuyết căn bản + Huấn luyện Phân loại CNN 2D trên dữ liệu thật | ✅ **Hoàn thành** | Đã train 4 model trên T1000: `MobileNetV2 93.86%`, `ResNet18 94.26%`, `ResNet50 95.05%` |
+| **GĐ 3** | Huấn luyện Khoanh vùng U-Net 2D & Tìm "Điểm vàng" nén mô hình | 🔄 **Đang triển khai** | Đã vá `DiceLoss2D` & `Tumor-only Dice`, sẵn sàng chạy `train_seg.py` |
 | **GĐ 4** | Tích hợp Đa nhiệm + Đo diện tích u + Bản đồ nhiệt Grad-CAM | ✅ **Khung code xong** | Đã đồng bộ `mri_io.py`, `gradcam.py`, `metrics.py`; chờ trọng số thật |
 | **GĐ 5** | Xuất chuẩn ONNX (tự nạp checkpoint), nén INT8 & Mở rộng Federated Learning | 🔄 **Đã xong bước 1** | `export_and_benchmark_onnx.py` đã tự nạp `best_*.pth`; chờ chạy lại sau train |
 | **GĐ 6** | Ứng dụng Nguyên mẫu (Web + Desktop `.exe` + Edge ARM64 2 chế độ) & Báo cáo | 🔄 **Đang triển khai** | Đã chạy & đo thực tế thành công trên `Redmi Note 8` (`242 ms` vs `3.175 ms` Baseline) |
