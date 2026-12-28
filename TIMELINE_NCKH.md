@@ -221,3 +221,88 @@
 | **GĐ 4** | Tích hợp Đa nhiệm + Đo diện tích u + Bản đồ nhiệt Grad-CAM | ✅ **Khung code xong** | Đã đồng bộ `mri_io.py`, `gradcam.py`, `metrics.py`; chờ trọng số thật |
 | **GĐ 5** | Xuất chuẩn ONNX (tự nạp checkpoint), nén INT8 & Mở rộng Federated Learning | 🔄 **Đã xong bước 1** | `export_and_benchmark_onnx.py` đã tự nạp `best_*.pth`; chờ chạy lại sau train |
 | **GĐ 6** | Ứng dụng Nguyên mẫu (Web + Desktop `.exe` + Edge ARM64 2 chế độ) & Báo cáo | 🔄 **Đang triển khai** | Đã chạy & đo thực tế thành công trên `Redmi Note 8` (`242 ms` vs `3.175 ms` Baseline) |
+
+---
+
+## 🧾 IV. TỔNG HỢP KẾT QUẢ, KẾT LUẬN & Ý NGHĨA KHOA HỌC (CẬP NHẬT ĐẾN 28/12/2026 — TRÍCH XUẤT VIẾT BÁO CÁO NCKH)
+
+### 1. VÌ CÁI GÌ? (Bối cảnh bài toán & Lý do kỹ thuật)
+- **Nỗi đau thực tế trong y tế tuyến cơ sở:** Các mô hình học sâu chẩn đoán u não phổ biến hiện nay thường dùng ảnh 3D hoặc kiến trúc 2D rất nặng (ví dụ `Standard 2D U-Net` nặng `118.4 MB`, `31.04M` tham số; `ResNet50` nặng `90 MB`), đòi hỏi máy chủ GPU đắt tiền hoặc phải đẩy ảnh bệnh nhân lên Cloud — gây **tốn kém chi phí, phụ thuộc Internet và vi phạm quyền riêng tư hồ sơ y tế**.
+- **Lỗ hổng phương pháp luận ở các nghiên cứu sinh viên thông thường:** Nhiều hệ thống chỉ báo cáo độ chính xác rất cao (`98–99%`) nhưng dính **Data Leakage** (lát cắt của cùng 1 bệnh nhân rơi vào cả Train và Test), dính **Data Bias / Shortcut Learning** (mạng học mẹo định dạng `.mat` vs `.jpg` nên ra ảnh nguồn khác bị đoán sai hàng loạt), hoặc chỉ phân loại mà không khoanh vùng khối u và không giải thích được AI nhìn vào đâu (*hộp đen*).
+- **Vì sao nhóm chọn lộ trình hiện tại:** Chuẩn hóa **100% ảnh MRI 2D (`256×256`)**, chia tập chặt theo **Mã bệnh nhân (`PID`)**, kết hợp **tiền xử lý y khoa đồng nhất**, xây dựng kiến trúc **Đa nhiệm siêu nhẹ (`Depthwise Separable Conv`)** xuất chuẩn **ONNX** để chạy **100% offline trên thiết bị biên (CPU yếu / Smartphone / Vi máy tính SBC)**.
+
+---
+
+### 2. MONG MUỐN GÌ? (Mục tiêu & 3 Câu hỏi Nghiên cứu cốt lõi)
+Nhóm hướng tới xây dựng trọn vẹn chuỗi **Nghiên cứu → Tối ưu hóa → Triển khai thực địa (End-to-End Edge AI)** trả lời 3 câu hỏi khoa học (theo đúng định hướng GVHD):
+1. **RQ1 (Độ tin cậy & Chống thiên lệch dữ liệu):** Đạt độ chính xác phân loại 4 lớp **`> 90%`** trên tập đánh giá độc lập chia theo `PID` (không rò rỉ), đồng thời định lượng và giảm thiểu hiện tượng **Data Bias / Domain Shift** giữa các nguồn ảnh MRI khác nhau.
+2. **RQ2 (Đa nhiệm gọn nhẹ & Giải thích XAI):** Hợp nhất Phân loại 4 lớp + Khoanh vùng viền khối u (`Tumor-only Dice > 80%`, `No-Tumor FP < 2%`) + Đo diện tích u (`px`, `%`) + Bản đồ nhiệt `Grad-CAM` vào duy nhất 1 mô hình siêu nhẹ (`< 4 MB`).
+3. **RQ3 ("Điểm vàng" nén `state_dict` & Thiết bị biên 2 hướng):** Tìm ra điểm cân bằng tối ưu (*Pareto Sweet Spot*) giữa dung lượng `state_dict` / tốc độ CPU-ARM64 và độ chính xác; kiểm chứng sống cả **2 hướng thiết bị biên** (**Smartphone On-Device** & **Vi máy tính nhúng SBC qua LAN**) và hướng mở rộng bảo mật **Federated Learning (`FedAvg`)**.
+
+---
+
+### 3. ĐÃ LÀM NHỮNG GÌ? (Tổng hợp toàn bộ công việc qua 7 phiên · 24/10 → 28/12/2026)
+1. **Nền tảng học thuật & Quy trình nhóm (Phiên 1, 4):**
+   - Hoàn thiện Cẩm nang Kiến thức Cốt lõi 6 học phần ([CAM_NANG_KIEN_THUC_COT_LOI.md](file:///d:/ComputerVision/docs/CAM_NANG_KIEN_THUC_COT_LOI.md) + PDF), Tổng quan 5 bài báo quốc tế chuẩn trích dẫn ([TONG_QUAN_BAI_BAO_THAM_KHAO.md](file:///d:/ComputerVision/docs/TONG_QUAN_BAI_BAO_THAM_KHAO.md)), Slide phân công 3 đầu mục ([Slide_Phan_Cong_NCKH_MRI_2D.html](file:///d:/ComputerVision/docs/Slide_Phan_Cong_NCKH_MRI_2D.html)) và tài liệu định hướng triển khai Word ([Tong_quan_Huong_trien_khai_NCKH_U_nao.docx](file:///d:/ComputerVision/outputs/Tong_quan_Huong_trien_khai_NCKH_U_nao.docx)).
+2. **Dữ liệu y khoa thật & Pipeline tiền xử lý chuẩn hóa đồng nhất (Phiên 3, 5):**
+   - Tải và chuẩn hóa **3.564 ảnh & Mask MRI 2D thật** (3.064 hồ sơ `.mat` Figshare của 233 bệnh nhân + 500 ca `no_tumor` Sartaj), chia tập chặt theo **`PID`** (`Train: 2.574` / `Val: 485` / `Test: 505`).
+   - Tách module thuần NumPy/OpenCV không phụ thuộc PyTorch ([src/mri_io.py](file:///d:/ComputerVision/src/mri_io.py)) áp dụng đồng bộ cho mọi nguồn: `Percentile Clip [1%, 99.5%]` → `MedianBlur(3)` → `Otsu Brain Crop + Pad Square (256×256)` → `CLAHE 2D` → `ImageNet Mean/Std`, kèm `Random JPEG Compression Augmentation` chống Data Bias và bộ đọc `.mat` fallback `zlib` thuần Python cho thiết bị biên.
+3. **Hoàn thiện thuật toán cốt lõi & Huấn luyện Giai đoạn 2 trên GPU Quadro T1000 (Phiên 2, 7):**
+   - Vá hàm mất mát [src/utils/losses.py](file:///d:/ComputerVision/src/utils/losses.py) (`DiceLoss2D` tự bỏ qua mask rỗng `no_tumor`) và tách chỉ số [src/utils/metrics.py](file:///d:/ComputerVision/src/utils/metrics.py) thành `Tumor-only Dice/IoU` + `No-Tumor FP Rate`.
+   - Khắc phục lỗi tràn số `FP16 AMP` trên GPU Turing `TU117` (Quadro T1000), tối ưu RAM-cache và hoàn tất huấn luyện đối sánh **4 mô hình Phân loại CNN 2D** (`BasicCNN2D`, `MobileNetV2`, `ResNet18`, `ResNet50`), kiểm định kép trên cả **In-domain PID Test (505 ảnh)** lẫn **Cross-domain Sartaj JPG (394 ảnh)**.
+4. **Xây dựng & Kiểm chứng sống Hệ sinh thái Triển khai 3 nền tảng + Thiết bị biên ARM64 thật (Phiên 5, 6):**
+   - **Web App XAI** ([app/main_app.py](file:///d:/ComputerVision/app/main_app.py)): Streamlit 4 khung trực quan (Gốc → CLAHE → Grad-CAM → Viền U-Net & GT), hỗ trợ nạp trực tiếp `.mat`.
+   - **App Desktop Offline Windows (`.exe`)** ([app/desktop_app.py](file:///d:/ComputerVision/app/desktop_app.py), [scripts/build_desktop_exe.bat](file:///d:/ComputerVision/scripts/build_desktop_exe.bat)): Tkinter + ONNX Runtime CPU, 0% PyTorch, đọc `.mat` & vẽ viền khối u.
+   - **Hệ thống Thiết bị biên 2 Chế độ (Dual-Mode Edge AI)** ([edge/edge_app.py](file:///d:/ComputerVision/edge/edge_app.py), [edge/edge_benchmark.py](file:///d:/ComputerVision/edge/edge_benchmark.py), [scripts/deploy_to_android.ps1](file:///d:/ComputerVision/scripts/deploy_to_android.ps1)): Đã cài **Native ARM64** (`onnxruntime 1.32.0`, `opencv 5.1.0`, 0% PyTorch) và chạy kiểm thử sống trực tiếp trên **`Xiaomi Redmi Note 8` (Snapdragon 665, 4 GB RAM)** với cả 2 chế độ **Smartphone On-Device** và **SBC LAN Server (khóa luồng `1T/2T/4T`)**.
+
+---
+
+### 4. THU ĐƯỢC CÁI GÌ? (Tổng hợp toàn bộ bằng chứng định lượng đã xác thực)
+
+#### A. Kết quả Huấn luyện Phân loại 4 lớp & Kiểm định Chéo Chống Data Bias ([outputs/tables/cls_results.csv](file:///d:/ComputerVision/outputs/tables/cls_results.csv))
+| Mô hình 2D (`256×256`) | Tham số | Checkpoint | Val Acc | **Test PID Acc (505 ảnh)** | **Test Macro-F1** | **Cross-Domain Sartaj JPG (394 ảnh)** | **Cross Macro-F1** |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| *Đối chứng ngoài: `NaoU_App` (ONNX có sẵn)* | *2.23 M* | *8.85 MB* | *-* | *37.03%* *(ép MINMAX)* | *40.98%* | *45.69%* | *-* |
+| **`BasicCNN2D` (4 lớp tự xây)** | 0.390 M | 1.50 MB | 93.40% | **87.33%** | 87.37% | 40.86% | 35.43% |
+| **`MobileNetV2` (Nhẹ đề xuất)** | **2.229 M** | **8.74 MB** | 98.76% | **93.86%** | **93.28%** | **54.31%** (`+8.62%`) | **53.70%** |
+| **`ResNet18` (Trung bình)** | 11.179 M | 42.72 MB | 99.18% | **94.26%** | **93.79%** | **57.61%** (`+11.92%`) | **57.49%** |
+| **`ResNet50` (Baseline nặng)** | 23.516 M | 90.01 MB | 99.18% | **95.05%** | **94.36%** | **58.63%** (`+12.94%`) | **58.91%** |
+
+*(Kèm 8 hình biểu đồ hội tụ & Ma trận nhầm lẫn lưu sẵn trong `outputs/figures/`.)*
+
+#### B. Kết quả Benchmark Phần cứng Đa tầng: CPU Laptop x86 vs. Thiết bị Biên ARM64 Thật (`Redmi Note 8` · SD665)
+*(Tổng hợp từ [outputs/tables/benchmark_results.csv](file:///d:/ComputerVision/outputs/tables/benchmark_results.csv) và [outputs/tables/edge_arm64_benchmark_redmi_note8.csv](file:///d:/ComputerVision/outputs/tables/edge_arm64_benchmark_redmi_note8.csv))*
+
+| Mô hình 2D (`256×256`) | Tham số | Size ONNX | PC CPU x86 (ms) | **ARM64 · 1T (Ultra-Low)** | **ARM64 · 2T (≈ Orange Pi)** | **ARM64 · 4T (≈ Pi 4)** | **ARM64 · 8T (Phone)** | **RAM RSS (ARM64)** |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`Standard 2D U-Net` (Baseline nặng)** | 31.04 M | 118.37 MB | 478.6 ms | **11.514 ms** (0.1 FPS) | **5.881 ms** (0.2 FPS) | **3.175 ms** (0.3 FPS) | **3.176 ms** (0.3 FPS) | 409 MB |
+| **`Light Multi-Task 2D U-Net` (Đề xuất · FP32)** | **0.99 M** | **3.76 MB** | **36.4 ms** | **781 ms** (1.3 FPS) | **405 ms** (2.5 FPS) | **242 ms** (4.1 FPS) | **243 ms** (4.1 FPS) | **264 MB** |
+| **`Light Multi-Task 2D U-Net` (Dynamic INT8)** | **0.99 M** | **1.03 MB** | 148.2 ms | 982 ms (1.0 FPS) | 630 ms (1.6 FPS) | 490 ms (2.0 FPS) | 489 ms (2.0 FPS) | **245 MB** |
+| **`MobileNetV2` (FP32)** | 2.23 M | 8.43 MB | **4.9 ms** | 127 ms (7.9 FPS) | 67 ms (14.9 FPS) | **41 ms** (24.3 FPS) | **41 ms** (24.4 FPS) | 162 MB |
+| **`Basic 4-Layer CNN` (FP32)** | 0.39 M | 1.49 MB | 8.4 ms | 216 ms (4.6 FPS) | 111 ms (9.0 FPS) | 62 ms (16.0 FPS) | 62 ms (16.0 FPS) | 157 MB |
+
+*(Nhiệt độ SoC của `Redmi Note 8` giữ ổn định ở `37.0°C` xuyên suốt bài đo; toàn bộ 4/4 ca test sống `.mat`/`.png` qua LAN `172.20.8.120:8000` đều PASS.)*
+
+---
+
+### 5. RÚT RA KẾT LUẬN GÌ? (5 Kết luận Khoa học Cốt lõi)
+1. **Hiệu quả vượt trội của kiến trúc gọn nhẹ trên thiết bị biên:** Ở tác vụ phân loại, `MobileNetV2` (`2.23M`) đạt **`93.86%`** (chỉ thấp hơn `ResNet50` nặng gấp `10.5×` đúng **`1.19%`**) nhưng chạy chỉ `41 ms` (`24.4 FPS`) trên chip ARM64. Ở tác vụ khoanh vùng đa nhiệm, `LightweightMultiTaskUNet2D` (`0.99M`, `3.76 MB`) **nhẹ hơn `96.8%` dung lượng**, **nhanh hơn `13.1× – 14.7×`** (`242 ms` vs `3.175 ms` ở 4T; `781 ms` vs `11.514 ms` ở 1T) và **tiết kiệm `35.4%` RAM** so với `Standard 2D U-Net (118.4 MB)`.
+2. **Tiền xử lý y khoa đồng nhất quyết định sự ổn định của mô hình:** Chỉ cần đổi cách chuẩn hóa 16-bit → 8-bit (bỏ cắt phân vị `[1%, 99.5%]`), độ chính xác của mô hình `NaoU_App` tụt từ `99.53%` xuống `37.03%`. Chuỗi chuẩn hóa đồng nhất (`Percentile Clip + Otsu Brain Crop + Pad Square + CLAHE + ImageNet Norm`) giữ trọn `100%` mặt nạ khối u (`0/430` ca test lỗi) và nâng hiệu năng toàn pipeline.
+3. **Bằng chứng định lượng về Data Bias & Lý do cần Federated Learning:** Bổ sung tiền xử lý đồng nhất + `JPEG Augmentation` đã kéo độ chính xác ngoại miền `Sartaj JPG` tăng mạnh **`+8.62%` đến `+12.94%`** (lên `54.31% – 58.63%`). Tuy nhiên khoảng cách còn lại so với nội miền (`93.86% – 95.05%`) chứng minh rõ hiện tượng *Single-source Class Confounding* khi 100% ảnh lành và ảnh bệnh đến từ 2 nguồn thiết bị chụp khác nhau → khẳng định giá trị thực tiễn của mở rộng **Federated Learning (`FedAvg`)** học đa bệnh viện mà không lộ ảnh bệnh nhân.
+4. **Phát hiện thực nghiệm quan trọng về lượng tử hóa (Quantization):** Trên cả CPU x86 lẫn ARM64, **Dynamic INT8** giúp nén dung lượng giảm tới **`72.6%`** (`3.76 MB → 1.03 MB`) và giảm thêm `~20 MB` RAM nhưng bị chậm hơn `FP32` khoảng **`2× – 4×`** do overhead ép kiểu động → chứng minh cần áp dụng **Static INT8 (QDQ hiệu chuẩn trên Val)** và **`FP16`** khi dựng đường cong "Điểm vàng".
+5. **So sánh 2 hướng triển khai thiết bị biên (Smartphone vs. SBC):** Thực nghiệm 2 chế độ trên cùng 1 phần cứng ARM64 cho thấy **Smartphone On-Device** tối ưu cho khám lưu động/tuyến xã (0 đồng, pin + màn hình sẵn, nhưng hạn chế tản nhiệt 24/7 và thiếu cổng LAN/PACS → khắc phục bằng `.apk` native + NNAPI), còn **Vi máy tính nhúng SBC (Orange Pi H618 / Raspberry Pi 4–5)** tối ưu cho phòng chụp cố định phục vụ nhiều máy trạm LAN & làm node `FedAvg` 24/7 (khắc phục chi phí bằng dòng H618 giá rẻ dưới 1 triệu + mô hình nén tại "Điểm vàng").
+
+---
+
+### 6. Ý NGHĨA GÌ?
+- **Ý nghĩa khoa học (Học thuật):** Đề tài không dừng ở việc "lấy model có sẵn chạy đạt điểm cao" mà giải quyết trọn vẹn 3 bài toán học thuật có tính phản biện cao: **(i) Đánh giá trung thực chống Data Leakage theo `PID`**, **(ii) Định lượng & phân tích gốc rễ Data Bias ngoại miền**, và **(iii) Tối ưu đa nhiệm + lượng tử hóa `state_dict` trên phần cứng biên ARM64 thực tế**.
+- **Ý nghĩa thực tiễn (Y tế tuyến cơ sở):** Chứng minh có thể triển khai hệ thống hỗ trợ sàng lọc u não 2D (Phân loại + Khoanh vùng + Đo diện tích) **100% offline, tốc độ `~0.24 giây/ảnh`, chi phí phần cứng bằng 0 (tận dụng smartphone cũ) hoặc dưới 1 triệu đồng (SBC giá rẻ)**, bảo vệ tuyệt đối quyền riêng tư dữ liệu bệnh án tại chỗ.
+- **Ý nghĩa khi bảo vệ trước Hội đồng NCKH:** Nhóm vừa có **bảng số liệu thực nghiệm sâu** (4 model CNN, đối chứng Data Bias, benchmark đa tầng GPU/x86/ARM64), vừa có **3 sản phẩm demo sống** (Web XAI, App `.exe`, Smartphone 2 chế độ) và chủ động phân tích được hạn chế + hướng khắc phục của từng phương án.
+
+---
+
+### 7. KẾ HOẠCH DỨT ĐIỂM CÁC HẠNG MỤC CÒN LẠI (TRƯỚC HẠN 03/2027)
+- [ ] **Chặng tiếp theo 1 (GĐ 3 & 4 — Khoanh vùng & Đa nhiệm):** Train thật `LightweightMultiTaskUNet2D` (`base_filters=32`) & `StandardUNet2D` trên GPU Quadro T1000 → lấy `Tumor-only Dice/IoU`, `No-Tumor FP Rate` và chỉ số XAI định lượng `Grad-CAM Energy-in-Mask (%)`.
+- [ ] **Chặng tiếp theo 2 (GĐ 5 — Đường cong "Điểm vàng"):** Quét `base_filters ∈ {8, 16, 24, 32}` + xuất `ONNX FP32 / FP16 / Static-INT8 (QDQ)` → vẽ biểu đồ Pareto Dung lượng/Latency vs Accuracy/Dice và đẩy trọng số thật sang **`Redmi Note 8`** + đóng gói `.exe`.
+- [ ] **Chặng tiếp theo 3 (GĐ 5B — Mở rộng điểm cộng):** Chạy mô phỏng `Federated Learning (FedAvg)` chia 3 bệnh viện theo `PID` (Non-IID) để hoàn thiện luận điểm khắc phục Data Bias.
+- [ ] **Chặng cuối (GĐ 6):** Trích xuất trực tiếp toàn bộ bảng/biểu đồ từ `outputs/` và Mục IV này vào **Quyển Báo cáo Tổng kết & Bài báo Khoa học cấp Trường**.

@@ -1,6 +1,6 @@
 # 🧠 Đề Tài NCKH: Ứng Dụng Thị Giác Máy Tính & Học Sâu Trong Phát Hiện, Khoanh Vùng Và Phân Loại U Não Trên Ảnh MRI 2D
 
-> 📌 **Theo dõi Tiến độ & Nhật ký Nghiên cứu:** Mọi công việc đã làm được, đang triển khai và chưa làm được qua từng phiên làm việc đều được ghi chép chi tiết tại [**TIMELINE_NCKH.md**](./TIMELINE_NCKH.md) để phục vụ trực tiếp cho việc viết Báo cáo tổng kết và Bài báo khoa học cấp trường.
+> 📌 **Theo dõi Tiến độ, Kết quả & Tổng kết Khoa học:** Mọi phiên làm việc (Phiên 1 → 7), bảng số liệu thực nghiệm 4 model CNN, benchmark phần cứng biên ARM64 (`Redmi Note 8`) và phần **Tổng kết Kết quả — Kết luận — Ý nghĩa (Mục IV)** đều được ghi đầy đủ tại [**TIMELINE_NCKH.md**](./TIMELINE_NCKH.md) để trích xuất trực tiếp vào Báo cáo tổng kết và Bài báo khoa học cấp trường.
 > 📘 **Cẩm nang Kiến thức Thuật toán Cốt lõi (Dành cho các thành viên học từ cơ bản):** Xem tại [**docs/CAM_NANG_KIEN_THUC_COT_LOI.md**](./docs/CAM_NANG_KIEN_THUC_COT_LOI.md).
 > 📚 **Tổng hợp Bài báo Khoa học Tham khảo & Từ điển Bản chất Cốt lõi (Theo định hướng GVHD):** Xem tại [**docs/TONG_QUAN_BAI_BAO_THAM_KHAO.md**](./docs/TONG_QUAN_BAI_BAO_THAM_KHAO.md).
 
