@@ -76,16 +76,20 @@ def main():
     TABLES_DIR.mkdir(parents=True, exist_ok=True)
 
     models_to_compare = [
-        ("Standard 2D U-Net (Baseline Nặng)", StandardUNet2D(), False, "standard_unet_2d"),
-        ("Lightweight Multi-Task 2D U-Net (Đề xuất)", LightweightMultiTaskUNet2D(), True, "light_multitask_unet_2d"),
-        ("MobileNetV2 2D Classifier", build_classifier_2d("mobilenet_v2", pretrained=False), False, "mobilenet_v2_cls"),
-        ("Basic 4-Layer 2D CNN", build_classifier_2d("basic_cnn", pretrained=False), False, "basic_cnn_cls"),
+        ("Standard 2D U-Net (Baseline Nặng)", StandardUNet2D(), False, "standard_unet_2d", "best_seg_standard_unet.pth"),
+        ("Lightweight Multi-Task 2D U-Net (Đề xuất)", LightweightMultiTaskUNet2D(), True, "light_multitask_unet_2d", "best_seg_light_multitask_unet.pth"),
+        ("MobileNetV2 2D Classifier", build_classifier_2d("mobilenet_v2", pretrained=False), False, "mobilenet_v2_cls", "best_cls_mobilenet_v2.pth"),
+        ("Basic 4-Layer 2D CNN", build_classifier_2d("basic_cnn", pretrained=False), False, "basic_cnn_cls", "best_cls_basic_cnn.pth"),
     ]
 
     records = []
     print("[*] Bắt đầu xuất chuẩn ONNX và đo Benchmark trên CPU cho ảnh MRI 2D (256x256)...")
 
-    for display_name, model, is_multitask, short_name in models_to_compare:
+    for display_name, model, is_multitask, short_name, best_ckpt_name in models_to_compare:
+        best_ckpt_path = CHECKPOINT_DIR / best_ckpt_name
+        if best_ckpt_path.exists():
+            model.load_state_dict(torch.load(best_ckpt_path, map_location="cpu", weights_only=True))
+            print(f"[✓] Đã nạp trọng số đã huấn luyện cho {short_name}: {best_ckpt_name}")
         params_m = round(count_parameters_millions(model), 3)
 
         # Lưu PyTorch state_dict tạm để đo dung lượng gốc

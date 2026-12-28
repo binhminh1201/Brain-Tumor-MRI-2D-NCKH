@@ -25,8 +25,12 @@ outputs/checkpoints/*.onnx
 !outputs/figures/.gitkeep
 !outputs/tables/.gitkeep
 
-# Hệ điều hành & IDE
+# Hệ điều hành & IDE & Đóng gói EXE / Lưu trữ lớn
 .DS_Store
 Thumbs.db
 .vscode/
 .idea/
+build/
+dist/
+*.spec
+*.rar

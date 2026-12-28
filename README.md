@@ -31,8 +31,9 @@ ComputerVision/
 │   ├── raw/                     # Nơi đặt dữ liệu gốc tải về (Figshare / Kaggle)
 │   └── processed/               # Dữ liệu ảnh 2D & Mask sau khi chuẩn hóa 256x256
 ├── src/
-│   ├── config.py                # Cấu hình đường dẫn, kích thước ảnh 2D, siêu tham số
-│   ├── dataset.py               # Tiền xử lý CLAHE 2D, Augmentation & DataLoader
+│   ├── config.py                # Cấu hình đường dẫn, kích thước ảnh 2D, ImageNet Mean/Std, siêu tham số
+│   ├── mri_io.py                # Tiền xử lý MRI 2D thuần NumPy/OpenCV (không phụ thuộc PyTorch, hỗ trợ .mat/Unicode)
+│   ├── dataset.py               # Dataset PyTorch (CLAHE 2D, Augmentation & DataLoader)
 │   ├── models/
 │   │   ├── classifiers.py       # Mạng CNN 2D: BasicCNN2D, VGG16, ResNet50, ResNet18, MobileNetV2
 │   │   └── unet_2d.py           # StandardUNet2D & LightweightMultiTaskUNet2D (Đề xuất)
@@ -41,16 +42,19 @@ ComputerVision/
 │       ├── metrics.py           # Chỉ số Dice Score, IoU, đo diện tích khối u 2D
 │       └── gradcam.py           # Bản đồ nhiệt Grad-CAM 2D & vẽ viền Contour khối u
 ├── scripts/
-│   ├── prepare_data.py          # Tạo dữ liệu 2D demo hoặc giải nén dữ liệu Figshare (.mat)
+│   ├── prepare_data.py          # Chuẩn hóa dữ liệu MRI 2D (Figshare .mat + Sartaj: clip_normalize + brain_bbox + pad_square)
 │   ├── train_cls.py             # Huấn luyện mô hình phân loại CNN 2D
 │   ├── train_seg.py             # Huấn luyện mô hình khoanh vùng & đa nhiệm U-Net 2D
-│   └── export_and_benchmark_onnx.py # Xuất file .onnx, nén INT8 và xuất bảng CSV Benchmark CPU
+│   ├── export_and_benchmark_onnx.py # Xuất file .onnx (tự nạp checkpoint đã train), nén INT8 & xuất CSV Benchmark CPU
+│   ├── run_desktop_app.bat      # Mở nhanh App Desktop Offline (Tkinter + ONNX Runtime)
+│   └── build_desktop_exe.bat    # Đóng gói App Desktop thành file .exe chạy độc lập không cần Python/PyTorch
 ├── outputs/
 │   ├── checkpoints/             # Nơi lưu trọng số mô hình (.pth, .onnx)
 │   ├── figures/                 # Biểu đồ huấn luyện, ma trận nhầm lẫn, ảnh kết quả
 │   └── tables/                  # Bảng số liệu CSV phục vụ viết bài báo khoa học
 └── app/
-    └── main_app.py              # Giao diện nguyên mẫu Web App (Streamlit)
+    ├── main_app.py              # Giao diện nguyên mẫu Web App (Streamlit — hỗ trợ .png, .jpg, .mat + Grad-CAM)
+    └── desktop_app.py           # Ứng dụng Desktop Offline (Tkinter + ONNX CPU — kéo thả, .mat, đóng gói .exe)
 ```
 
 ---
@@ -154,9 +158,14 @@ Sau khi đã kích hoạt môi trường ảo `(.venv)`:
    ```
    -> Mở file `outputs/tables/benchmark_results.csv` để lấy bảng số liệu đưa vào báo cáo.
 
-5. **Khởi chạy Hệ thống Nguyên mẫu Trực quan (Web App):**
+5. **Khởi chạy Hệ thống Nguyên mẫu Trực quan (2 chế độ: Web App & Desktop Offline `.exe`):**
    ```powershell
+   # Chế độ 1 — Web App trực quan đầy đủ (kèm Grad-CAM 2D, hỗ trợ .png/.jpg/.mat):
    streamlit run app/main_app.py
+
+   # Chế độ 2 — App Desktop Offline chạy ONNX Runtime trên CPU (không cần PyTorch/Internet):
+   python app/desktop_app.py
+   # Hoặc bấm đúp scripts\run_desktop_app.bat | Đóng gói thành .exe bằng scripts\build_desktop_exe.bat
    ```
 
 ---

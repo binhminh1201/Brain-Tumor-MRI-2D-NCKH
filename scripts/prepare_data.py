@@ -24,7 +24,8 @@ from tqdm import tqdm
 ROOT_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT_DIR))
 
-from src.config import CLASS_NAMES, IMAGE_SIZE, PROCESSED_DATA_DIR, RAW_DATA_DIR, SPLITS_DIR
+from src.config import CLASS_NAMES, FIGSHARE_LABELS, IMAGE_SIZE, PROCESSED_DATA_DIR, RAW_DATA_DIR, SPLITS_DIR
+from src.dataset import read_image_unicode_gray, standardize_mri_and_mask_2d
 
 
 FIGSHARE_FILES = [
@@ -92,11 +93,15 @@ def download_and_prepare_real_mri_2d(max_figshare_zips: int = 4) -> None:
     sartaj_raw_dir.mkdir(parents=True, exist_ok=True)
 
     # 1. Tải và giải nén các gói dữ liệu Figshare (.mat)
-    for fname, url in FIGSHARE_FILES[:max_figshare_zips]:
-        zip_path = figshare_raw_dir / fname
-        download_file_with_progress(url, zip_path)
-        with zipfile.ZipFile(zip_path, "r") as zf:
-            zf.extractall(figshare_mat_dir)
+    existing_mats = list(figshare_mat_dir.rglob("*.mat"))
+    if len(existing_mats) < 3000:
+        for fname, url in FIGSHARE_FILES[:max_figshare_zips]:
+            zip_path = figshare_raw_dir / fname
+            download_file_with_progress(url, zip_path)
+            with zipfile.ZipFile(zip_path, "r") as zf:
+                zf.extractall(figshare_mat_dir)
+    else:
+        print(f"[✓] Đã có sẵn {len(existing_mats)} file .mat Figshare tại: {figshare_mat_dir}")
 
     # 2. Tải và giải nén bộ dữ liệu Sartaj (để lấy ảnh MRI 2D thật lớp 'no_tumor')
     sartaj_zip_path = sartaj_raw_dir / SARTAJ_GITHUB_ZIP[0]
@@ -110,8 +115,8 @@ def download_and_prepare_real_mri_2d(max_figshare_zips: int = 4) -> None:
     print("[*] Đang làm sạch thư mục data/processed để nạp dữ liệu MRI 2D bệnh nhân thật...")
     clear_processed_dir()
 
-    figshare_map = {1: "meningioma", 2: "glioma", 3: "pituitary"}
-    label_idx_map = {"no_tumor": 0, "glioma": 1, "meningioma": 2, "pituitary": 3}
+    figshare_map = FIGSHARE_LABELS
+    label_idx_map = {name: i for i, name in enumerate(CLASS_NAMES)}
 
     mat_files = sorted(list(figshare_mat_dir.rglob("*.mat")), key=lambda p: int(p.stem) if p.stem.isdigit() else p.stem)
     print(f"[*] Đang trích xuất {len(mat_files)} hồ sơ MRI 2D + Mask từ Figshare...")
@@ -145,12 +150,12 @@ def download_and_prepare_real_mri_2d(max_figshare_zips: int = 4) -> None:
             patient_to_split[pid] = "train" if r < 14 else ("val" if r < 17 else "test")
         split = patient_to_split[pid]
 
-        # Chuẩn hóa ảnh MRI 16-bit về 8-bit [0, 255] và kích thước 256x256
-        image_8u = cv2.normalize(image, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)
-        mask_8u = (mask > 0).astype(np.uint8) * 255
-
-        image_256 = cv2.resize(image_8u, IMAGE_SIZE, interpolation=cv2.INTER_AREA)
-        mask_256 = cv2.resize(mask_8u, IMAGE_SIZE, interpolation=cv2.INTER_NEAREST)
+        # Chuẩn hóa đồng bộ ảnh MRI 16-bit & Mask:
+        # clip_normalize(1%, 99.5%) -> medianBlur(3) -> brain_bbox Otsu -> crop_pad_square(256x256)
+        mask_raw_8u = (mask > 0).astype(np.uint8) * 255
+        image_256, mask_256 = standardize_mri_and_mask_2d(
+            image, mask=mask_raw_8u, target_size=IMAGE_SIZE, crop_brain=True
+        )
 
         cls_dir = PROCESSED_DATA_DIR / "classification" / split / class_name
         seg_img_dir = PROCESSED_DATA_DIR / "segmentation" / split / "images"
@@ -172,10 +177,15 @@ def download_and_prepare_real_mri_2d(max_figshare_zips: int = 4) -> None:
 
     empty_mask_256 = np.zeros(IMAGE_SIZE, dtype=np.uint8)
     for idx, img_path in enumerate(tqdm(no_tumor_imgs, desc="Xử lý ảnh No Tumor")):
-        img_gray = cv2.imread(str(img_path), cv2.IMREAD_GRAYSCALE)
-        if img_gray is None:
+        try:
+            img_gray = read_image_unicode_gray(img_path)
+        except FileNotFoundError:
             continue
-        img_256 = cv2.resize(img_gray, IMAGE_SIZE, interpolation=cv2.INTER_AREA)
+        # Áp dụng cùng pipeline chuẩn hóa (clip_normalize + medianBlur + brain_bbox + crop_pad_square)
+        # để thu hẹp khoảng cách phân bố (Domain Shift) giữa nguồn JPG (Sartaj) và .mat (Figshare)
+        img_256, _ = standardize_mri_and_mask_2d(
+            img_gray, mask=None, target_size=IMAGE_SIZE, crop_brain=True
+        )
 
         r = idx % 20
         split = "train" if r < 14 else ("val" if r < 17 else "test")
@@ -200,8 +210,12 @@ def download_and_prepare_real_mri_2d(max_figshare_zips: int = 4) -> None:
         lbl_path.write_text(json.dumps(labels_per_split[split], indent=2), encoding="utf-8")
 
     SPLITS_DIR.mkdir(parents=True, exist_ok=True)
+    summary_payload = {
+        **stats_counts,
+        "_preprocessing": "clip_normalize(1,99.5) -> medianBlur(3) -> brain_bbox_otsu -> crop_pad_square(256x256)",
+    }
     summary_path = SPLITS_DIR / "dataset_summary.json"
-    summary_path.write_text(json.dumps(stats_counts, indent=2), encoding="utf-8")
+    summary_path.write_text(json.dumps(summary_payload, indent=2, ensure_ascii=False), encoding="utf-8")
 
     print("\n================ THỐNG KÊ BỘ DỮ LIỆU MRI 2D THẬT ĐÃ CHUẨN HÓA (256x256) ================")
     for split in ["train", "val", "test"]:

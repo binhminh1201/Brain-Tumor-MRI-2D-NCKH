@@ -113,15 +113,42 @@
 
 ---
 
+### 🔹 PHIÊN 5 (Ngày 28/12/2026): Tích Hợp Pipeline Tiền Xử Lý Y Khoa Đồng Nhất (Percentile Clip + Brain Crop), Phát Hiện Thực Nghiệm Data Bias & Xây Dựng App Desktop Offline (`.exe`)
+
+#### 1. Những gì ĐÃ LÀM ĐƯỢC (Completed ✅)
+- **Kiểm định và đối chiếu 2 gói tài liệu mới (`brainTumorDataPublic.rar` & `NaoU_App.rar`):**
+  - Xác nhận bằng mã băm SHA-256 rằng 3.064 file `.mat` trong `brainTumorDataPublic.rar` trùng khớp 100% với bộ Figshare đã tải tại `data/raw/figshare/mat_files/` → đã dọn file `.rar` thừa (`880.5 MB`) khỏi thư mục gốc và bổ sung quy tắc `*.rar`, `dist/`, `build/`, `*.spec` vào [.gitignore](file:///d:/ComputerVision/.gitignore).
+  - Thực nghiệm đánh giá chéo mô hình tham khảo `mobilenetv2_brain.onnx` cho thấy bằng chứng thực nghiệm rõ ràng về **Domain Shift & Shortcut Learning** (đúng định hướng phân tích Data Bias của GVHD ở Phiên 4): đạt **99.53%** trên `.mat` gốc (Figshare), nhưng tụt còn **37.03%** khi ảnh chuyển bằng `NORM_MINMAX` không cắt ngoại lai và **45.69%** trên ảnh `.jpg` đa nguồn (Sartaj `Testing`: lớp `no_tumor` đúng 105/105 nhưng 185/289 ca u `.jpg` bị kéo nhầm sang `no_tumor`).
+- **Tách và nâng cấp pipeline tiền xử lý MRI 2D chuẩn y khoa ([src/mri_io.py](file:///d:/ComputerVision/src/mri_io.py), [src/dataset.py](file:///d:/ComputerVision/src/dataset.py), [scripts/prepare_data.py](file:///d:/ComputerVision/scripts/prepare_data.py)):**
+  - Tách module thuần NumPy/OpenCV [src/mri_io.py](file:///d:/ComputerVision/src/mri_io.py) (không phụ thuộc PyTorch) dùng chung cho huấn luyện, Web App và Desktop App `.exe`.
+  - Áp dụng đồng nhất chuỗi chuẩn hóa cho cả 2 nguồn Figshare `.mat` (3.064 cặp ảnh + Mask) và Sartaj `no_tumor` (500 ảnh): `clip_normalize(1%, 99.5%)` → `medianBlur(3)` → tách khung bao hộp sọ Otsu (`find_brain_bbox_2d`) → `crop_pad_square_2d` (256×256 giữ nguyên tỉ lệ hình học cho cả ảnh lẫn Mask) → `CLAHE 2D` → chuẩn hóa `ImageNet MEAN/STD` ([src/config.py](file:///d:/ComputerVision/src/config.py)).
+  - Bổ sung tăng cường biến thiên sáng/tương phản nhẹ trên vùng não trong `Dataset` để giảm thiên lệch giữa nguồn `.mat` và `.jpg`; hỗ trợ đọc đường dẫn tiếng Việt Unicode (`np.fromfile` + `cv2.imdecode`) và đọc trực tiếp file `.mat`.
+  - Chạy tái chuẩn hóa toàn bộ **3.564 ảnh & Mask 2D thật** (`Train: 2.574`, `Val: 485`, `Test: 505`, chia chặt theo `PID`), kiểm thử toàn vẹn cho thấy **0/430 mask khối u bị mất** sau khi crop hộp sọ.
+- **Nâng cấp hệ thống Nguyên mẫu & xây dựng App Desktop Offline đóng gói `.exe`:**
+  - Nâng cấp [app/main_app.py](file:///d:/ComputerVision/app/main_app.py) (Streamlit) hỗ trợ tải trực tiếp hồ sơ `.mat` Figshare (tự hiển thị nhãn bác sĩ, `PID` và viền Ground-Truth so sánh với U-Net + Grad-CAM).
+  - Xây dựng [app/desktop_app.py](file:///d:/ComputerVision/app/desktop_app.py) (Tkinter + kéo-thả tùy chọn `tkinterdnd2` + ONNX Runtime CPU 100% offline, **không phụ thuộc PyTorch**), tự động nhận diện cả 2 chế độ: **Multi-Task U-Net ONNX** (~37 ms/ảnh, vừa phân loại vừa khoanh vùng + đo diện tích u) và **Classifier ONNX** (~7.4 ms/ảnh).
+  - Bổ sung [scripts/run_desktop_app.bat](file:///d:/ComputerVision/scripts/run_desktop_app.bat), [scripts/build_desktop_exe.bat](file:///d:/ComputerVision/scripts/build_desktop_exe.bat) (PyInstaller loại trừ `torch/streamlit`), và cập nhật [scripts/export_and_benchmark_onnx.py](file:///d:/ComputerVision/scripts/export_and_benchmark_onnx.py) tự động nạp checkpoint `best_*.pth` đã huấn luyện khi xuất ONNX.
+
+#### 2. Những gì ĐANG TRIỂN KHAI (In Progress 🔄)
+- Sẵn sàng bước vào huấn luyện chính thức Giai đoạn 2 (`scripts/train_cls.py`) và Giai đoạn 3–4 (`scripts/train_seg.py`) trên bộ 3.564 ảnh & Mask vừa tái chuẩn hóa bằng GPU **NVIDIA Quadro T1000**.
+
+#### 3. Những gì CHƯA LÀM ĐƯỢC / KẾ HOẠCH TIẾP THEO (Pending / Backlog ⏳)
+- [ ] **Giai đoạn 2 (Huấn luyện Phân loại 2D trên dữ liệu thật đã chuẩn hóa mới):** Chạy `basic_cnn`, `mobilenet_v2`, `resnet18` trên 3.564 ảnh thật, xuất Accuracy/Macro-F1/Confusion Matrix và đánh giá chéo domain trên Sartaj `Testing`.
+- [ ] **Giai đoạn 3 & 4 (Huấn luyện U-Net & Multi-Task U-Net 2D + Tìm "Điểm vàng" nén mô hình):** Chạy `standard_unet` và `light_multitask_unet`, xuất trọng số ONNX FP32/INT8 thật và vẽ đường cong đánh đổi Dung lượng nén vs. Accuracy/Dice Score.
+- [ ] **Giai đoạn 5B (Mở rộng nếu kịp tiến độ):** Mô phỏng `Federated Learning (FedAvg)` trên 3 bệnh viện giả lập.
+- [ ] **Giai đoạn 6:** Đóng gói bản `.exe` chính thức bằng `scripts/build_desktop_exe.bat` với trọng số đã huấn luyện thật và hoàn thiện Báo cáo tổng kết + Bài báo NCKH.
+
+---
+
 ## 📊 III. BẢNG TỔNG HỢP TRẠNG THÁI CÁC HẠNG MỤC (MILESTONE TRACKER)
 
 | Giai đoạn | Hạng mục công việc | Trạng thái | Ghi chú / Kết quả |
 | :--- | :--- | :---: | :--- |
 | **GĐ 0** | Chốt đề tài, họp GVHD định hướng 4 tháng & Khởi tạo Git/Codebase | ✅ **Hoàn thành** | Đã họp GVHD (03/11): Chốt 3.564 ảnh 2D, Nén mô hình + Mở rộng FL |
 | **GĐ 1A** | Cài đặt `.venv` (Python 3.11 + CUDA GPU) & Kiểm thử luồng dữ liệu 2D | ✅ **Hoàn thành** | Đã nhận GPU Quadro T1000 & chạy thông suốt toàn bộ code |
-| **GĐ 1B** | Tải & Tiền xử lý bộ dữ liệu MRI 2D bệnh nhân thật (Figshare + Sartaj) | ✅ **Hoàn thành** | **3.564 ảnh & Mask 2D thật** (`Train: 2574`, `Val: 485`, `Test: 505`) chia theo `PID` |
-| **GĐ 2** | Nắm vững lý thuyết căn bản + Huấn luyện Phân loại CNN 2D trên dữ liệu thật | 🔄 **Đang triển khai** | Củng cố lý thuyết bản chất `state_dict`/Feature & chạy train thật |
-| **GĐ 3** | Huấn luyện Khoanh vùng U-Net 2D & Tìm "Điểm vàng" nén mô hình | ⏳ **Chưa làm** | Thực nghiệm đánh đổi Dung lượng nén vs. Độ chính xác |
-| **GĐ 4** | Tích hợp Đa nhiệm + Đo diện tích u + Bản đồ nhiệt Grad-CAM | ⏳ **Chưa làm** | Module `gradcam.py` & `metrics.py` đã sẵn sàng |
-| **GĐ 5** | Xuất chuẩn ONNX, nén INT8 & Mô phỏng mở rộng Federated Learning (FL) | 🔄 **Đã xong bước 1** | Đã có Benchmark ONNX CPU; có thể mở rộng thêm `FedAvg` nếu kịp |
-| **GĐ 6** | Ứng dụng Nguyên mẫu & Viết Báo cáo tổng kết (Hạn: Đầu tháng 03/2027) | ⏳ **Chưa làm** | Giao diện `app/main_app.py` đã sẵn sàng |
+| **GĐ 1B** | Tải & Chuẩn hóa MRI 2D bệnh nhân thật (Percentile Clip + Brain Crop + Mask) | ✅ **Hoàn thành** | **3.564 ảnh & Mask 2D thật** (`Train: 2574`, `Val: 485`, `Test: 505`, `0/430` mask lỗi) |
+| **GĐ 2** | Nắm vững lý thuyết căn bản + Huấn luyện Phân loại CNN 2D trên dữ liệu thật | 🔄 **Đang triển khai** | Pipeline `ImageNet Norm` + chống Data Bias đã sẵn sàng để train thật |
+| **GĐ 3** | Huấn luyện Khoanh vùng U-Net 2D & Tìm "Điểm vàng" nén mô hình | ⏳ **Chưa làm** | Sẵn sàng chạy `train_seg.py` trên dữ liệu vừa chuẩn hóa |
+| **GĐ 4** | Tích hợp Đa nhiệm + Đo diện tích u + Bản đồ nhiệt Grad-CAM | ✅ **Khung code xong** | Đã đồng bộ `mri_io.py`, `gradcam.py`, `metrics.py`; chờ trọng số thật |
+| **GĐ 5** | Xuất chuẩn ONNX (tự nạp checkpoint), nén INT8 & Mở rộng Federated Learning | 🔄 **Đã xong bước 1** | `export_and_benchmark_onnx.py` đã tự nạp `best_*.pth`; chờ chạy lại sau train |
+| **GĐ 6** | Ứng dụng Nguyên mẫu (Web + Desktop `.exe` Offline) & Viết Báo cáo tổng kết | 🔄 **Đang triển khai** | Đã xong Web App (`main_app.py`) + Desktop Offline (`desktop_app.py`, `.mat`, `.bat`) |

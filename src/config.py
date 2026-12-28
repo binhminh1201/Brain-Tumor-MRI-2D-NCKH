@@ -28,6 +28,8 @@ TABLES_DIR = OUTPUT_DIR / "tables"
 # Kích thước 256x256 là tỷ lệ vàng cho ảnh 2D: vừa giữ nét ranh giới u, vừa chạy cực nhanh trên CPU
 IMAGE_SIZE = (256, 256)
 IN_CHANNELS = 3  # Ảnh MRI xám được nhân bản 3 kênh (RGB) để tận dụng trọng số Pretrained (ImageNet)
+IMAGENET_MEAN = (0.485, 0.456, 0.406)
+IMAGENET_STD = (0.229, 0.224, 0.225)
 
 # 3. Danh sách 4 lớp phân loại chuẩn (Kaggle + Figshare)
 CLASS_NAMES = [
@@ -36,6 +38,11 @@ CLASS_NAMES = [
     "meningioma",   # 2: U màng não
     "pituitary",    # 3: U tuyến yên
 ]
+FIGSHARE_LABELS = {
+    1: "meningioma",
+    2: "glioma",
+    3: "pituitary",
+}
 CLASS_LABELS_VI = {
     "no_tumor": "Bình thường (Không có khối u)",
     "glioma": "U thần kinh đệm (Glioma)",

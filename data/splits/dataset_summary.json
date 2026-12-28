@@ -16,5 +16,6 @@
     "glioma": 206,
     "meningioma": 76,
     "pituitary": 148
-  }
+  },
+  "_preprocessing": "clip_normalize(1,99.5) -> medianBlur(3) -> brain_bbox_otsu -> crop_pad_square(256x256)"
 }

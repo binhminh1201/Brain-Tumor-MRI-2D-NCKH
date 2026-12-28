@@ -1,73 +1,65 @@
 """
-Module xử lý dữ liệu ảnh MRI 2D (Giai đoạn 1):
-- Tiền xử lý tăng cường độ tương phản y khoa bằng thuật toán CLAHE (2D).
-- Dataset cho bài toán Phân loại (Classification) và Khoanh vùng (2D Segmentation).
-- Hỗ trợ sinh dữ liệu MRI 2D giả lập (Demo) để kiểm thử toàn bộ luồng code ngay lập tức.
+Module Dataset PyTorch cho ảnh MRI 2D (Giai đoạn 1):
+- Tái sử dụng toàn bộ pipeline tiền xử lý chuẩn y khoa từ `src/mri_io.py`
+  (clip_normalize 1%-99.5% -> medianBlur -> brain_bbox Otsu -> crop_pad_square -> CLAHE -> ImageNet Mean/Std).
+- Dataset cho bài toán Phân loại 4 lớp (Classification) và Khoanh vùng đa nhiệm (2D Segmentation).
 """
 
 from pathlib import Path
-from typing import Callable, Optional, Tuple
+from typing import Optional, Tuple
 import cv2
 import numpy as np
 import torch
 from torch.utils.data import Dataset
 
 from src.config import CLASS_NAMES, IMAGE_SIZE
+from src.mri_io import (
+    apply_clahe_2d,
+    clip_normalize_2d,
+    crop_pad_square_2d,
+    find_brain_bbox_2d,
+    load_figshare_mat,
+    preprocess_mri_2d_numpy,
+    read_image_unicode_gray,
+    read_mri_2d_file,
+    standardize_mri_and_mask_2d,
+)
 
-
-def apply_clahe_2d(image_2d: np.ndarray, clip_limit: float = 2.0, tile_grid_size: Tuple[int, int] = (8, 8)) -> np.ndarray:
-    """
-    Áp dụng thuật toán CLAHE (Contrast Limited Adaptive Histogram Equalization)
-    lên ảnh MRI 2D giúp làm rõ ranh giới giữa mô khối u và mô não lành.
-    """
-    if len(image_2d.shape) == 3:
-        gray = cv2.cvtColor(image_2d, cv2.COLOR_BGR2GRAY)
-    else:
-        gray = image_2d.copy()
-
-    clahe = cv2.createCLAHE(clipLimit=clip_limit, tileGridSize=tile_grid_size)
-    enhanced = clahe.apply(gray)
-    # Chuyển về 3 kênh (H, W, 3) để tương thích với các mạng CNN chuẩn
-    return cv2.cvtColor(enhanced, cv2.COLOR_GRAY2RGB)
+__all__ = [
+    "apply_clahe_2d",
+    "clip_normalize_2d",
+    "crop_pad_square_2d",
+    "find_brain_bbox_2d",
+    "load_figshare_mat",
+    "preprocess_mri_2d",
+    "read_image_unicode_gray",
+    "read_mri_2d_file",
+    "standardize_mri_and_mask_2d",
+    "BrainMRIClassificationDataset",
+    "BrainMRISegmentationDataset",
+]
 
 
 def preprocess_mri_2d(
     image: np.ndarray,
     target_size: Tuple[int, int] = IMAGE_SIZE,
     use_clahe: bool = True,
+    apply_crop: bool = False,
+    normalize_imagenet: bool = True,
 ) -> Tuple[torch.Tensor, np.ndarray]:
-    """
-    Tiền xử lý 1 bức ảnh MRI 2D đầu vào:
-    1. Resize về 256x256
-    2. Cân bằng sáng cục bộ CLAHE
-    3. Chuẩn hóa pixel về [0, 1] và chuyển sang Tensor (3, H, W)
-    """
-    resized = cv2.resize(image, target_size, interpolation=cv2.INTER_AREA)
-    if use_clahe:
-        processed_rgb = apply_clahe_2d(resized)
-    else:
-        if len(resized.shape) == 2:
-            processed_rgb = cv2.cvtColor(resized, cv2.COLOR_GRAY2RGB)
-        else:
-            processed_rgb = cv2.cvtColor(resized, cv2.COLOR_BGR2RGB)
-
-    # Chuẩn hóa về khoảng [0.0, 1.0]
-    norm_img = processed_rgb.astype(np.float32) / 255.0
-    # Đổi trục từ (H, W, C) sang (C, H, W) cho PyTorch
-    tensor_img = torch.from_numpy(norm_img).permute(2, 0, 1).contiguous()
-    return tensor_img, processed_rgb
+    """Chuyển đổi ảnh MRI 2D sang Tensor PyTorch (3, H, W) và ảnh RGB hiển thị."""
+    chw, processed_rgb = preprocess_mri_2d_numpy(
+        image,
+        target_size=target_size,
+        use_clahe=use_clahe,
+        apply_crop=apply_crop,
+        normalize_imagenet=normalize_imagenet,
+    )
+    return torch.from_numpy(chw), processed_rgb
 
 
 class BrainMRIClassificationDataset(Dataset):
-    """
-    Dataset cho bài toán Phân loại 4 lớp u não trên ảnh MRI 2D.
-    Cấu trúc thư mục chuẩn:
-        root_dir/
-            no_tumor/   (*.jpg, *.png)
-            glioma/     (*.jpg, *.png)
-            meningioma/ (*.jpg, *.png)
-            pituitary/  (*.jpg, *.png)
-    """
+    """Dataset cho bài toán Phân loại 4 lớp u não trên ảnh MRI 2D."""
 
     def __init__(
         self,
@@ -75,11 +67,13 @@ class BrainMRIClassificationDataset(Dataset):
         image_size: Tuple[int, int] = IMAGE_SIZE,
         use_clahe: bool = True,
         augment: bool = False,
+        normalize_imagenet: bool = True,
     ):
         self.root_dir = Path(root_dir)
         self.image_size = image_size
         self.use_clahe = use_clahe
         self.augment = augment
+        self.normalize_imagenet = normalize_imagenet
 
         self.samples = []
         for label_idx, class_name in enumerate(CLASS_NAMES):
@@ -94,36 +88,41 @@ class BrainMRIClassificationDataset(Dataset):
         return len(self.samples)
 
     def _augment_2d(self, image: np.ndarray) -> np.ndarray:
-        """Tăng cường dữ liệu 2D cơ bản (Lật ngang, xoay nhẹ +-15 độ)."""
+        """Tăng cường dữ liệu 2D (Lật ngang, xoay +-15 độ, biến thiên sáng/tương phản nhẹ chống Data Bias)."""
         if np.random.rand() > 0.5:
-            image = cv2.flip(image, 1)  # Lật ngang đối xứng 2 bán cầu não
+            image = cv2.flip(image, 1)
         if np.random.rand() > 0.5:
             angle = np.random.uniform(-15, 15)
             h, w = image.shape[:2]
             mat = cv2.getRotationMatrix2D((w / 2, h / 2), angle, 1.0)
-            image = cv2.warpAffine(image, mat, (w, h), borderMode=cv2.BORDER_REFLECT)
+            image = cv2.warpAffine(image, mat, (w, h), borderMode=cv2.BORDER_CONSTANT, borderValue=0)
+        if np.random.rand() > 0.5:
+            alpha = np.random.uniform(0.90, 1.10)
+            beta = np.random.uniform(-10.0, 10.0)
+            fg_mask = image > 0
+            aug = np.clip(image.astype(np.float32) * alpha + beta, 0, 255).astype(np.uint8)
+            image = np.where(fg_mask, aug, 0).astype(np.uint8)
         return image
 
     def __getitem__(self, idx: int) -> Tuple[torch.Tensor, int]:
         img_path, label = self.samples[idx]
-        image = cv2.imread(str(img_path), cv2.IMREAD_GRAYSCALE)
-        if image is None:
-            raise FileNotFoundError(f"Không đọc được ảnh MRI tại: {img_path}")
+        image = read_image_unicode_gray(img_path)
 
         if self.augment:
             image = self._augment_2d(image)
 
-        tensor_img, _ = preprocess_mri_2d(image, self.image_size, self.use_clahe)
+        tensor_img, _ = preprocess_mri_2d(
+            image,
+            target_size=self.image_size,
+            use_clahe=self.use_clahe,
+            apply_crop=False,
+            normalize_imagenet=self.normalize_imagenet,
+        )
         return tensor_img, label
 
 
 class BrainMRISegmentationDataset(Dataset):
-    """
-    Dataset cho bài toán Khoanh vùng khối u 2D (U-Net) kết hợp Phân loại đa nhiệm.
-    Cấu trúc thư mục:
-        images_dir/ : Chứa ảnh MRI 2D (*.png)
-        masks_dir/  : Chứa mặt nạ nhị phân vùng u tương ứng (*.png, nền=0, vùng u=255)
-    """
+    """Dataset cho bài toán Khoanh vùng khối u 2D (U-Net) kết hợp Phân loại đa nhiệm."""
 
     def __init__(
         self,
@@ -133,6 +132,7 @@ class BrainMRISegmentationDataset(Dataset):
         image_size: Tuple[int, int] = IMAGE_SIZE,
         use_clahe: bool = True,
         augment: bool = False,
+        normalize_imagenet: bool = True,
     ):
         self.images_dir = Path(images_dir)
         self.masks_dir = Path(masks_dir)
@@ -140,6 +140,7 @@ class BrainMRISegmentationDataset(Dataset):
         self.image_size = image_size
         self.use_clahe = use_clahe
         self.augment = augment
+        self.normalize_imagenet = normalize_imagenet
 
         self.image_paths = sorted(list(self.images_dir.glob("*.png")) + list(self.images_dir.glob("*.jpg")))
 
@@ -155,29 +156,39 @@ class BrainMRISegmentationDataset(Dataset):
             angle = np.random.uniform(-15, 15)
             h, w = image.shape[:2]
             mat = cv2.getRotationMatrix2D((w / 2, h / 2), angle, 1.0)
-            image = cv2.warpAffine(image, mat, (w, h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+            image = cv2.warpAffine(image, mat, (w, h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=0)
             mask = cv2.warpAffine(mask, mat, (w, h), flags=cv2.INTER_NEAREST, borderMode=cv2.BORDER_CONSTANT, borderValue=0)
+        if np.random.rand() > 0.5:
+            alpha = np.random.uniform(0.90, 1.10)
+            beta = np.random.uniform(-10.0, 10.0)
+            fg_mask = image > 0
+            aug = np.clip(image.astype(np.float32) * alpha + beta, 0, 255).astype(np.uint8)
+            image = np.where(fg_mask, aug, 0).astype(np.uint8)
         return image, mask
 
     def __getitem__(self, idx: int) -> Tuple[torch.Tensor, torch.Tensor, int]:
         img_path = self.image_paths[idx]
         mask_path = self.masks_dir / img_path.name
 
-        image = cv2.imread(str(img_path), cv2.IMREAD_GRAYSCALE)
-        mask = cv2.imread(str(mask_path), cv2.IMREAD_GRAYSCALE)
+        image = read_image_unicode_gray(img_path)
+        mask = read_image_unicode_gray(mask_path)
 
-        if image is None or mask is None:
-            raise FileNotFoundError(f"Thiếu cặp ảnh hoặc mask tại: {img_path.name}")
-
-        image = cv2.resize(image, self.image_size, interpolation=cv2.INTER_AREA)
-        mask = cv2.resize(mask, self.image_size, interpolation=cv2.INTER_NEAREST)
+        if (image.shape[1], image.shape[0]) != self.image_size:
+            image = cv2.resize(image, self.image_size, interpolation=cv2.INTER_AREA)
+        if (mask.shape[1], mask.shape[0]) != self.image_size:
+            mask = cv2.resize(mask, self.image_size, interpolation=cv2.INTER_NEAREST)
 
         if self.augment:
             image, mask = self._augment_pair_2d(image, mask)
 
-        tensor_img, _ = preprocess_mri_2d(image, self.image_size, self.use_clahe)
+        tensor_img, _ = preprocess_mri_2d(
+            image,
+            target_size=self.image_size,
+            use_clahe=self.use_clahe,
+            apply_crop=False,
+            normalize_imagenet=self.normalize_imagenet,
+        )
 
-        # Chuẩn hóa Mask về nhị phân 0.0 và 1.0 với kích thước (1, H, W)
         binary_mask = (mask > 127).astype(np.float32)
         tensor_mask = torch.from_numpy(binary_mask).unsqueeze(0)
 
