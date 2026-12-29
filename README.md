@@ -1,6 +1,6 @@
 # 🧠 Đề Tài NCKH: Ứng Dụng Thị Giác Máy Tính & Học Sâu Trong Phát Hiện, Khoanh Vùng Và Phân Loại U Não Trên Ảnh MRI 2D
 
-> 📌 **Theo dõi Tiến độ, Kết quả & Tổng kết Khoa học:** Mọi phiên làm việc (Phiên 1 → 7), bảng số liệu thực nghiệm 4 model CNN, benchmark phần cứng biên ARM64 (`Redmi Note 8`) và phần **Tổng kết Kết quả — Kết luận — Ý nghĩa (Mục IV)** đều được ghi đầy đủ tại [**TIMELINE_NCKH.md**](./TIMELINE_NCKH.md) để trích xuất trực tiếp vào Báo cáo tổng kết và Bài báo khoa học cấp trường.
+> 📌 **Theo dõi Tiến độ, Kết quả & Tổng kết Khoa học:** Mọi phiên làm việc (Phiên 1 → 8), bảng số liệu thực nghiệm 4 model CNN, benchmark phần cứng biên ARM64 (`Redmi Note 8`) và phần **Tổng kết Kết quả — Kết luận — Ý nghĩa (Mục IV)** đều được ghi đầy đủ tại [**TIMELINE_NCKH.md**](./TIMELINE_NCKH.md) để trích xuất trực tiếp vào Báo cáo tổng kết và Bài báo khoa học cấp trường.
 > 📘 **Cẩm nang Kiến thức Thuật toán Cốt lõi (Dành cho các thành viên học từ cơ bản):** Xem tại [**docs/CAM_NANG_KIEN_THUC_COT_LOI.md**](./docs/CAM_NANG_KIEN_THUC_COT_LOI.md).
 > 📚 **Tổng hợp Bài báo Khoa học Tham khảo & Từ điển Bản chất Cốt lõi (Theo định hướng GVHD):** Xem tại [**docs/TONG_QUAN_BAI_BAO_THAM_KHAO.md**](./docs/TONG_QUAN_BAI_BAO_THAM_KHAO.md).
 
@@ -36,7 +36,7 @@ ComputerVision/
 │   ├── dataset.py               # Dataset PyTorch (CLAHE 2D, Augmentation & DataLoader)
 │   ├── models/
 │   │   ├── classifiers.py       # Mạng CNN 2D: BasicCNN2D, VGG16, ResNet50, ResNet18, MobileNetV2
-│   │   └── unet_2d.py           # StandardUNet2D & LightweightMultiTaskUNet2D (Đề xuất)
+│   │   └── unet_2d.py           # StandardUNet2D, LightweightMultiTaskUNet2D (Đề xuất) & MobileNetV2MultiTaskUNet2D (Mở rộng)
 │   └── utils/
 │       ├── losses.py            # Hàm lỗi DiceLoss2D, BCEDiceLoss2D, MultiTaskLoss2D
 │       ├── metrics.py           # Chỉ số Dice Score, IoU, đo diện tích khối u 2D
@@ -44,7 +44,9 @@ ComputerVision/
 ├── scripts/
 │   ├── prepare_data.py          # Chuẩn hóa dữ liệu MRI 2D (Figshare .mat + Sartaj: clip_normalize + brain_bbox + pad_square)
 │   ├── train_cls.py             # Huấn luyện mô hình phân loại CNN 2D
-│   ├── train_seg.py             # Huấn luyện mô hình khoanh vùng & đa nhiệm U-Net 2D
+│   ├── train_seg.py             # Huấn luyện mô hình khoanh vùng & đa nhiệm U-Net 2D (thí nghiệm A-F của Đầu mục 2)
+│   ├── eval_seg.py              # Bảng 2: Dice, IoU, HD95, báo động giả, so sánh từng cặp cấu hình, ảnh viền u
+│   ├── analyze_data.py          # Kiểm tra rò rỉ và ảnh trùng, đo diện tích u, hình trước/sau CLAHE
 │   ├── export_and_benchmark_onnx.py # Xuất file .onnx (tự nạp checkpoint đã train), nén INT8 & xuất CSV Benchmark CPU
 │   ├── run_desktop_app.bat      # Mở nhanh App Desktop Offline (Tkinter + ONNX Runtime)
 │   ├── build_desktop_exe.bat    # Đóng gói App Desktop thành file .exe chạy độc lập không cần Python/PyTorch
@@ -58,6 +60,7 @@ ComputerVision/
 │   ├── figures/                 # Biểu đồ huấn luyện, ma trận nhầm lẫn, ảnh kết quả
 │   └── tables/                  # Bảng số liệu CSV phục vụ viết bài báo khoa học
 └── app/
+    ├── samples/                 # 12 ảnh Test kèm mask để chạy thử Web App khi chưa tải bộ dữ liệu
     ├── main_app.py              # Giao diện nguyên mẫu Web App (Streamlit — hỗ trợ .png, .jpg, .mat + Grad-CAM)
     └── desktop_app.py           # Ứng dụng Desktop Offline (Tkinter + ONNX CPU — kéo thả, .mat, đóng gói .exe)
 ```
@@ -141,6 +144,8 @@ Sau khi đã kích hoạt môi trường ảo `(.venv)`:
    ```powershell
    python scripts/prepare_data.py --download-real
    ```
+   Nếu Figshare chặn tải tự động, thêm `--source hf` để lấy cùng 3.064 ảnh từ bản sao trên Hugging Face. Bước này cũng tạo `data/splits/manifest.csv`, ghi mã bệnh nhân và ảnh `no_tumor` trùng nhau.
+
    *(Hoặc nếu chỉ muốn tạo nhanh bộ ảnh giả lập nhỏ để kiểm tra code: `python scripts/prepare_data.py --create-demo`)*.
 
 2. **Huấn luyện mô hình Phân loại 2D (Classification):**
@@ -156,6 +161,25 @@ Sau khi đã kích hoạt môi trường ảo `(.venv)`:
    ```powershell
    python scripts/train_seg.py --model light_multitask_unet --epochs 20
    ```
+   Thí nghiệm của Đầu mục 2, mỗi cặp so sánh chỉ khác một yếu tố (riêng F là bản tối ưu):
+
+   | Cấu hình | Mô hình | CLAHE | Nhánh phân loại | Dùng để đo |
+   | :---: | :--- | :---: | :---: | :--- |
+   | A | U-Net nhẹ | Không | Không | Mốc so sánh |
+   | B | U-Net nhẹ | Có | Không | B so với A: tác dụng của CLAHE |
+   | C | U-Net nhẹ đa nhiệm | Có | Có | C so với B: tác dụng của đa nhiệm |
+   | D | U-Net chuẩn | Có | Không | D so với B: cái giá của việc làm nhẹ |
+   | E | U-Net Encoder MobileNetV2 | Có | Có | E so với C: tác dụng của Encoder huấn luyện sẵn |
+   | F | Như E, tăng cường dữ liệu mạnh hơn | Có | Có | Bản tối ưu Dice, dùng trong app |
+
+   ```powershell
+   python scripts/analyze_data.py                 # khảo sát dữ liệu và hình CLAHE
+   python scripts/train_seg.py --config E --epochs 15
+   python scripts/eval_seg.py --configs C E F     # Bảng 2 trên tập Test
+   ```
+   - Dừng giữa chừng thì chạy lại đúng lệnh cũ, code sẽ huấn luyện tiếp từ epoch đang dở.
+   - Ảnh `no_tumor` trùng nhau bị bỏ khi huấn luyện khoanh vùng. Thêm `--keep-duplicates` để dùng đủ 3.564 ảnh.
+   - Không dùng `--amp` trên Quadro T1000.
 
 4. **Xuất mô hình sang chuẩn `.onnx`, nén `INT8` và đo Benchmark CPU cho Bài báo:**
    ```powershell

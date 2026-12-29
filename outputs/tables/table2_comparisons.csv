@@ -1,0 +1,6 @@
+﻿So sánh,Yếu tố,Chênh lệch Dice,KTC95 thấp,KTC95 cao
+B - A,CLAHE,0.0116,-0.0044,0.0296
+C - B,Đa nhiệm,-0.0357,-0.0576,-0.0162
+D - B,U-Net chuẩn thay bản nhẹ,-0.0079,-0.0286,0.0127
+E - C,Encoder MobileNetV2 huấn luyện sẵn,0.0807,0.0438,0.1218
+F - E,Tăng cường mạnh và huấn luyện dài hơn,0.008,-0.006,0.0235

@@ -209,6 +209,43 @@
 
 ---
 
+### 🔹 PHIÊN 8 (Ngày 28-29/12/2026): Đầu Mục 2 — Huấn Luyện & Đánh Giá Khoanh Vùng U-Net 2D (6 cấu hình A-F)
+
+#### 1. Những gì ĐÃ LÀM ĐƯỢC (Completed ✅)
+- **Dữ liệu:** tạo lại bằng `prepare_data.py` của nhóm, số ảnh từng tập không đổi (`2574/485/505`), 0 bệnh nhân nằm ở hai tập, 0 mask u bị rỗng. Ảnh có u lấy từ bản sao Hugging Face của bộ Figshare (`--source hf`).
+- **Phát hiện ảnh trùng:** 500 ảnh `no_tumor` chỉ có 297 ảnh khác nhau. 41/75 ảnh `no_tumor` ở Test và 45/75 ở Val có ảnh trùng trong Train. Ảnh trùng được đánh dấu trong `data/splits/manifest.csv` và bị bỏ khi huấn luyện khoanh vùng; bộ dữ liệu phân loại của Đầu mục 1 giữ nguyên.
+- **Kết quả Test (430 ảnh có u, 50 ảnh không u đã lọc trùng), seed 42, huấn luyện trên CPU:** ([outputs/tables/table2_segmentation.csv](outputs/tables/table2_segmentation.csv))
+
+| Cấu hình | Tham số | Epoch | Dice | KTC 95% | IoU | HD95 trung vị | Pixel báo nhầm | Accuracy phân loại |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| A. U-Net nhẹ, không CLAHE | 0.92 M | 15 | 72.00% | 65.7-78.0 | 62.22% | 11.4 px | 0.58% | - |
+| B. U-Net nhẹ, CLAHE | 0.92 M | 15 | 73.17% | 67.6-78.4 | 63.36% | 10.7 px | 0.76% | - |
+| C. `light_multitask_unet` | 0.99 M | 15 | 69.60% | 63.0-76.0 | 59.76% | 11.4 px | 0.31% | 87.92% |
+| D. `standard_unet` | 31.04 M | 15 | 72.38% | 66.0-78.5 | 62.44% | 11.1 px | 0.72% | - |
+| E. Encoder MobileNetV2 | 2.04 M | 15 | 77.67% | 72.3-82.7 | 68.46% | 6.0 px | 0.05% | 93.12% |
+| **F. Như E, tăng cường mạnh** | **2.04 M** | **30** | **78.47%** | **73.4-83.4** | **69.33%** | **5.7 px** | **0.12%** | **95.62%** |
+
+- **So sánh từng cặp (chênh lệch Dice, KTC 95% lấy mẫu lại theo bệnh nhân):**
+  - CLAHE (B - A): +1.2 điểm (-0.4 đến +3.0), chưa đủ bằng chứng là có tác dụng.
+  - Đa nhiệm (C - B): -3.6 điểm (-5.8 đến -1.6), thêm nhánh phân loại làm giảm Dice ở bản nhẹ.
+  - U-Net chuẩn so với bản nhẹ (D - B): -0.8 điểm (-2.9 đến +1.3), bản nhẹ không thua dù ít tham số hơn khoảng 34 lần.
+  - Encoder huấn luyện sẵn (E - C): +8.1 điểm (+4.4 đến +12.2), cải thiện rõ nhất.
+  - F - E: +0.8 điểm (-0.6 đến +2.4), chưa rõ.
+- **Theo loại u (F):** meningioma 90.1%, pituitary 88.5%, glioma 67.0%. Glioma viền mờ là lý do Dice chung chưa đạt 80%.
+- **Khi ghép với nhánh phân loại** (xóa mask nếu báo "không u", như trong app): báo động giả giảm từ 12/50 xuống 0/50, Dice không đổi (F).
+- **Web App:** chọn được giữa bản F và bản siêu nhẹ C, có cảnh báo khi hai nhánh không thống nhất, tải được mask.
+
+#### 2. Những gì ĐANG TRIỂN KHAI (In Progress 🔄)
+- Dice chung 78.5%, còn thiếu 1.5 điểm so với mục tiêu 80%.
+
+#### 3. Những gì CHƯA LÀM ĐƯỢC / KẾ HOẠCH TIẾP THEO (Pending / Backlog ⏳)
+- [ ] Chạy lại với 2-3 seed khác trên GPU Quadro T1000 (kết quả hiện tại chỉ có 1 seed, code chưa thử trên GPU).
+- [ ] Tính lại Accuracy của 4 mô hình phân loại (Phiên 7) trên Test đã lọc ảnh trùng.
+- [ ] `Grad-CAM Energy-in-Mask` chỉ đạt 3.3% (F) và 4.1% (C), gần bằng tỷ lệ diện tích u trung bình (khoảng 2%). Bản đồ nhiệt ở tầng đáy 8x8 chưa chỉ đúng khối u, chưa nên dùng làm bằng chứng giải thích AI.
+- [ ] Đo lại `export_and_benchmark_onnx.py` trên laptop và `Redmi Note 8` với trọng số mới.
+
+---
+
 ## 📊 III. BẢNG TỔNG HỢP TRẠNG THÁI CÁC HẠNG MỤC (MILESTONE TRACKER)
 
 | Giai đoạn | Hạng mục công việc | Trạng thái | Ghi chú / Kết quả |
@@ -217,8 +254,8 @@
 | **GĐ 1A** | Cài đặt `.venv` (Python 3.11 + CUDA GPU) & Kiểm thử luồng dữ liệu 2D | ✅ **Hoàn thành** | Đã nhận GPU Quadro T1000 & chạy thông suốt toàn bộ code |
 | **GĐ 1B** | Tải & Chuẩn hóa MRI 2D bệnh nhân thật (Percentile Clip + Brain Crop + Mask) | ✅ **Hoàn thành** | **3.564 ảnh & Mask 2D thật** (`Train: 2574`, `Val: 485`, `Test: 505`, `0/430` mask lỗi) |
 | **GĐ 2** | Nắm vững lý thuyết căn bản + Huấn luyện Phân loại CNN 2D trên dữ liệu thật | ✅ **Hoàn thành** | Đã train 4 model trên T1000: `MobileNetV2 93.86%`, `ResNet18 94.26%`, `ResNet50 95.05%` |
-| **GĐ 3** | Huấn luyện Khoanh vùng U-Net 2D & Tìm "Điểm vàng" nén mô hình | 🔄 **Đang triển khai** | Đã vá `DiceLoss2D` & `Tumor-only Dice`, sẵn sàng chạy `train_seg.py` |
-| **GĐ 4** | Tích hợp Đa nhiệm + Đo diện tích u + Bản đồ nhiệt Grad-CAM | ✅ **Khung code xong** | Đã đồng bộ `mri_io.py`, `gradcam.py`, `metrics.py`; chờ trọng số thật |
+| **GĐ 3** | Huấn luyện Khoanh vùng U-Net 2D & Tìm "Điểm vàng" nén mô hình | 🔄 **Đang triển khai** | Đã huấn luyện 6 cấu hình (Phiên 8): bản tốt nhất Dice 78.47%, U-Net nhẹ 73.17%, U-Net chuẩn 72.38%; chưa quét `base_filters` |
+| **GĐ 4** | Tích hợp Đa nhiệm + Đo diện tích u + Bản đồ nhiệt Grad-CAM | 🔄 **Đang triển khai** | Đa nhiệm và đo diện tích u đã chạy với trọng số thật; Grad-CAM chưa chỉ đúng vùng u (Phiên 8) |
 | **GĐ 5** | Xuất chuẩn ONNX (tự nạp checkpoint), nén INT8 & Mở rộng Federated Learning | 🔄 **Đã xong bước 1** | `export_and_benchmark_onnx.py` đã tự nạp `best_*.pth`; chờ chạy lại sau train |
 | **GĐ 6** | Ứng dụng Nguyên mẫu (Web + Desktop `.exe` + Edge ARM64 2 chế độ) & Báo cáo | 🔄 **Đang triển khai** | Đã chạy & đo thực tế thành công trên `Redmi Note 8` (`242 ms` vs `3.175 ms` Baseline) |
 
