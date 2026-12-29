@@ -209,6 +209,31 @@
 
 ---
 
+### 🔹 PHIÊN 8 (Ngày 29/12/2026): Đồng Bộ Bộ Trọng Số Khoanh Vùng & Đa Nhiệm Đầu Mục 2 Từ Google Drive (`outputs/checkpoints/`)
+
+#### 1. Những gì ĐÃ LÀM ĐƯỢC (Completed ✅)
+- **Tải & kiểm định toàn vẹn 7 tệp mô hình từ thư mục Google Drive `mo-hinh-dau-muc-2` (`19ncab6D3Be9TcaojahHo_WlXd1b46cK4`) vào `outputs/checkpoints/`** (cài `gdown` trong `.venv`, xác thực trực tiếp qua `torch.load` và `onnxruntime.InferenceSession`):
+  - **5 checkpoint PyTorch (`.pth`) đã huấn luyện thật** (thay thế bản demo `batches_tracked=30` từ Phiên 2):
+    - `best_seg_light_multitask_unet.pth` (`4.09 MB`, `1.002M` tham số, `batches_tracked=2280`)
+    - `best_seg_light_unet.pth` (`3.82 MB`, `0.936M` tham số, `batches_tracked=1824`)
+    - `best_seg_light_unet_noclahe.pth` (`3.82 MB`, `0.936M` tham số, `batches_tracked=2128`)
+    - `best_seg_mobilenetv2_unet.pth` (`8.44 MB`, `2.072M` tham số, `batches_tracked=1824`)
+    - `best_seg_mobilenetv2_unet_strongaug.pth` (`8.44 MB`, `2.072M` tham số, `batches_tracked=3040`)
+  - **2 mô hình ONNX FP32 Đa nhiệm (`.onnx`)** với đầu vào `('input', ['batch_size', 3, 256, 256])` và 2 đầu ra `seg_logits (N, 1, 256, 256)` + `cls_logits (N, 4)`:
+    - `light_multitask_unet_2d_fp32.onnx` (`4.13 MB`)
+    - `mobilenetv2_unet_2d_fp32.onnx` (`8.43 MB`)
+- Toàn bộ tệp trọng số `.pth`/`.onnx` nằm trong `.gitignore` nên không làm nặng kho Git.
+
+#### 2. Những gì ĐANG TRIỂN KHAI (In Progress 🔄)
+- Phát hiện nhánh từ xa `origin/dau-muc-2` trên GitHub; sẵn sàng đối chiếu mã nguồn kiến trúc `mobilenetv2_unet` và đánh giá định lượng bộ trọng số vừa kéo về.
+
+#### 3. Những gì CHƯA LÀM ĐƯỢC / KẾ HOẠCH TIẾP THEO (Pending / Backlog ⏳)
+- [ ] Đối chiếu/hợp nhất mã nguồn từ `origin/dau-muc-2` (nếu cần nạp trực tiếp các file `.pth` của `mobilenetv2_unet` & `light_unet`).
+- [ ] Chấm đánh giá các file `.onnx`/`.pth` Đầu mục 2 trên tập `Test PID` và đẩy bản `.onnx` thật sang `Redmi Note 8` + đóng gói `.exe`.
+- [ ] Tiếp tục GĐ 5 (Đường cong "Điểm vàng" & `Federated Learning`) và hoàn thiện Báo cáo NCKH.
+
+---
+
 ## 📊 III. BẢNG TỔNG HỢP TRẠNG THÁI CÁC HẠNG MỤC (MILESTONE TRACKER)
 
 | Giai đoạn | Hạng mục công việc | Trạng thái | Ghi chú / Kết quả |
@@ -217,7 +242,7 @@
 | **GĐ 1A** | Cài đặt `.venv` (Python 3.11 + CUDA GPU) & Kiểm thử luồng dữ liệu 2D | ✅ **Hoàn thành** | Đã nhận GPU Quadro T1000 & chạy thông suốt toàn bộ code |
 | **GĐ 1B** | Tải & Chuẩn hóa MRI 2D bệnh nhân thật (Percentile Clip + Brain Crop + Mask) | ✅ **Hoàn thành** | **3.564 ảnh & Mask 2D thật** (`Train: 2574`, `Val: 485`, `Test: 505`, `0/430` mask lỗi) |
 | **GĐ 2** | Nắm vững lý thuyết căn bản + Huấn luyện Phân loại CNN 2D trên dữ liệu thật | ✅ **Hoàn thành** | Đã train 4 model trên T1000: `MobileNetV2 93.86%`, `ResNet18 94.26%`, `ResNet50 95.05%` |
-| **GĐ 3** | Huấn luyện Khoanh vùng U-Net 2D & Tìm "Điểm vàng" nén mô hình | 🔄 **Đang triển khai** | Đã vá `DiceLoss2D` & `Tumor-only Dice`, sẵn sàng chạy `train_seg.py` |
+| **GĐ 3** | Huấn luyện Khoanh vùng U-Net 2D & Tìm "Điểm vàng" nén mô hình | 🔄 **Đang triển khai** | Đã đồng bộ 5 `.pth` + 2 `.onnx` Đầu mục 2 từ Drive vào `outputs/checkpoints/` |
 | **GĐ 4** | Tích hợp Đa nhiệm + Đo diện tích u + Bản đồ nhiệt Grad-CAM | ✅ **Khung code xong** | Đã đồng bộ `mri_io.py`, `gradcam.py`, `metrics.py`; chờ trọng số thật |
 | **GĐ 5** | Xuất chuẩn ONNX (tự nạp checkpoint), nén INT8 & Mở rộng Federated Learning | 🔄 **Đã xong bước 1** | `export_and_benchmark_onnx.py` đã tự nạp `best_*.pth`; chờ chạy lại sau train |
 | **GĐ 6** | Ứng dụng Nguyên mẫu (Web + Desktop `.exe` + Edge ARM64 2 chế độ) & Báo cáo | 🔄 **Đang triển khai** | Đã chạy & đo thực tế thành công trên `Redmi Note 8` (`242 ms` vs `3.175 ms` Baseline) |
