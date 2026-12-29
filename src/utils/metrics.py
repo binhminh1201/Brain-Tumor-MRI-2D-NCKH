@@ -10,6 +10,7 @@ Module tính toán các chỉ số đánh giá (Evaluation Metrics) cho Báo cá
 from typing import Dict
 import numpy as np
 import torch
+from scipy.ndimage import binary_erosion, distance_transform_edt
 
 
 @torch.no_grad()
@@ -88,6 +89,44 @@ def compute_detailed_segmentation_metrics_2d(
         "empty_clean_count": empty_clean_count,
         "empty_count": empty_count,
     }
+
+
+@torch.no_grad()
+def segmentation_metrics_per_image(logits: torch.Tensor, targets: torch.Tensor, threshold: float = 0.5) -> Dict[str, np.ndarray]:
+    """
+    Chỉ số của TỪNG ảnh trong batch. Dice/IoU/Precision/Recall chỉ có nghĩa với ảnh có u (has_tumor = True);
+    ảnh không u được đánh giá bằng số pixel tô nhầm (pred_pixels > 0 là báo động giả).
+    """
+    preds = (torch.sigmoid(logits.float()) > threshold).flatten(1).float()
+    refs = (targets > 0.5).flatten(1).float()
+    inter, p, t = (preds * refs).sum(1), preds.sum(1), refs.sum(1)
+    out = {
+        "dice": 2 * inter / (p + t).clamp(min=1),
+        "iou": inter / (p + t - inter).clamp(min=1),
+        "precision": inter / p.clamp(min=1),
+        "recall": inter / t.clamp(min=1),
+        "pred_pixels": p,
+        "true_pixels": t,
+        "has_tumor": t > 0,
+    }
+    return {k: v.cpu().numpy() for k, v in out.items()}
+
+
+def hd95_2d(pred: np.ndarray, target: np.ndarray) -> float:
+    """
+    Khoảng cách Hausdorff 95% giữa hai đường viền, đơn vị pixel trên ảnh 256x256 (càng nhỏ càng tốt).
+    Nếu mô hình bỏ sót hoàn toàn khối u thì trả về độ dài đường chéo ảnh (mức phạt lớn nhất).
+    """
+    pred, target = pred.astype(bool), target.astype(bool)
+    if not target.any():
+        return float("nan")
+    if not pred.any():
+        return float(np.hypot(*target.shape))
+    edge_p = pred & ~binary_erosion(pred)
+    edge_t = target & ~binary_erosion(target)
+    d_pt = distance_transform_edt(~edge_t)[edge_p]
+    d_tp = distance_transform_edt(~edge_p)[edge_t]
+    return float(max(np.percentile(d_pt, 95), np.percentile(d_tp, 95)))
 
 
 def analyze_tumor_geometry_2d(binary_mask_2d: np.ndarray) -> Dict[str, float]:

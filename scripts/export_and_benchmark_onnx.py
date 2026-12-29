@@ -10,6 +10,7 @@ from pathlib import Path
 import sys
 import time
 import numpy as np
+import onnx
 import onnxruntime as ort
 from onnxruntime.quantization import QuantType, quantize_dynamic
 import pandas as pd
@@ -21,7 +22,7 @@ sys.path.insert(0, str(ROOT_DIR))
 
 from src.config import CHECKPOINT_DIR, IMAGE_SIZE, TABLES_DIR
 from src.models.classifiers import build_classifier_2d
-from src.models.unet_2d import LightweightMultiTaskUNet2D, StandardUNet2D
+from src.models.unet_2d import LightweightMultiTaskUNet2D, MobileNetV2MultiTaskUNet2D, StandardUNet2D
 
 
 def count_parameters_millions(model: nn.Module) -> float:
@@ -47,6 +48,12 @@ def export_model_to_onnx(model: nn.Module, onnx_path: Path, is_multitask: bool =
         output_names=output_names,
         dynamic_axes=dynamic_axes,
     )
+    # PyTorch mới tách trọng số ra file .onnx.data; gộp lại để chỉ cần chép một file .onnx sang thiết bị khác
+    data_path = onnx_path.with_name(onnx_path.name + ".data")
+    if data_path.exists():
+        merged = onnx.load(str(onnx_path))
+        data_path.unlink()
+        onnx.save(merged, str(onnx_path))
 
 
 def benchmark_onnx_cpu(onnx_path: Path, num_runs: int = 30) -> tuple[float, float]:
@@ -78,6 +85,7 @@ def main():
     models_to_compare = [
         ("Standard 2D U-Net (Baseline Nặng)", StandardUNet2D(), False, "standard_unet_2d", "best_seg_standard_unet.pth"),
         ("Lightweight Multi-Task 2D U-Net (Đề xuất)", LightweightMultiTaskUNet2D(), True, "light_multitask_unet_2d", "best_seg_light_multitask_unet.pth"),
+        ("MobileNetV2 Multi-Task 2D U-Net (Mở rộng)", MobileNetV2MultiTaskUNet2D(), True, "mobilenetv2_unet_2d", "best_seg_mobilenetv2_unet_strongaug.pth"),
         ("MobileNetV2 2D Classifier", build_classifier_2d("mobilenet_v2", pretrained=False), False, "mobilenet_v2_cls", "best_cls_mobilenet_v2.pth"),
         ("Basic 4-Layer 2D CNN", build_classifier_2d("basic_cnn", pretrained=False), False, "basic_cnn_cls", "best_cls_basic_cnn.pth"),
     ]

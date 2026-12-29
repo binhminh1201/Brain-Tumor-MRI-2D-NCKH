@@ -209,28 +209,44 @@
 
 ---
 
-### 🔹 PHIÊN 8 (Ngày 29/12/2026): Đồng Bộ Bộ Trọng Số Khoanh Vùng & Đa Nhiệm Đầu Mục 2 Từ Google Drive (`outputs/checkpoints/`)
+### 🔹 PHIÊN 8 (Ngày 28–29/12/2026): Hợp Nhất Đầu Mục 2 (`dau-muc-2`) & Đồng Bộ 7 Trọng Số Khoanh Vùng/Đa Nhiệm Vào `main`
 
 #### 1. Những gì ĐÃ LÀM ĐƯỢC (Completed ✅)
-- **Tải & kiểm định toàn vẹn 7 tệp mô hình từ thư mục Google Drive `mo-hinh-dau-muc-2` (`19ncab6D3Be9TcaojahHo_WlXd1b46cK4`) vào `outputs/checkpoints/`** (cài `gdown` trong `.venv`, xác thực trực tiếp qua `torch.load` và `onnxruntime.InferenceSession`):
-  - **5 checkpoint PyTorch (`.pth`) đã huấn luyện thật** (thay thế bản demo `batches_tracked=30` từ Phiên 2):
-    - `best_seg_light_multitask_unet.pth` (`4.09 MB`, `1.002M` tham số, `batches_tracked=2280`)
-    - `best_seg_light_unet.pth` (`3.82 MB`, `0.936M` tham số, `batches_tracked=1824`)
-    - `best_seg_light_unet_noclahe.pth` (`3.82 MB`, `0.936M` tham số, `batches_tracked=2128`)
-    - `best_seg_mobilenetv2_unet.pth` (`8.44 MB`, `2.072M` tham số, `batches_tracked=1824`)
-    - `best_seg_mobilenetv2_unet_strongaug.pth` (`8.44 MB`, `2.072M` tham số, `batches_tracked=3040`)
-  - **2 mô hình ONNX FP32 Đa nhiệm (`.onnx`)** với đầu vào `('input', ['batch_size', 3, 256, 256])` và 2 đầu ra `seg_logits (N, 1, 256, 256)` + `cls_logits (N, 4)`:
-    - `light_multitask_unet_2d_fp32.onnx` (`4.13 MB`)
-    - `mobilenetv2_unet_2d_fp32.onnx` (`8.43 MB`)
-- Toàn bộ tệp trọng số `.pth`/`.onnx` nằm trong `.gitignore` nên không làm nặng kho Git.
+- **Kéo & kiểm định toàn vẹn 7 file trọng số từ Google Drive (`mo-hinh-dau-muc-2`) vào `outputs/checkpoints/`** (thay thế bản demo `24/10` chỉ có `30 batches`):
+  - **5 checkpoint PyTorch (`.pth`) đã train thật:** `best_seg_light_multitask_unet.pth` (`4.09 MB`, `batches_tracked=2280`), `best_seg_light_unet.pth` (`3.82 MB`), `best_seg_light_unet_noclahe.pth` (`3.82 MB`), `best_seg_mobilenetv2_unet.pth` (`8.44 MB`), `best_seg_mobilenetv2_unet_strongaug.pth` (`8.44 MB`, `batches_tracked=3040`).
+  - **2 mô hình ONNX FP32 Đa nhiệm (`.onnx`):** `light_multitask_unet_2d_fp32.onnx` (`4.13 MB`) và `mobilenetv2_unet_2d_fp32.onnx` (`8.43 MB`, cùng chuẩn I/O `input (N,3,256,256) → seg_logits (N,1,256,256), cls_logits (N,4)`).
+- **Hợp nhất nhánh `origin/dau-muc-2` vào `main` và đấu nối đồng bộ toàn bộ 3 nền tảng triển khai:**
+  - Hợp nhất kiến trúc `MobileNetV2MultiTaskUNet2D` ([src/models/unet_2d.py](file:///d:/ComputerVision/src/models/unet_2d.py)), kịch bản đánh giá/phân tích ([scripts/eval_seg.py](file:///d:/ComputerVision/scripts/eval_seg.py), [scripts/analyze_data.py](file:///d:/ComputerVision/scripts/analyze_data.py)), `manifest.csv` lọc trùng ([data/splits/manifest.csv](file:///d:/ComputerVision/data/splits/manifest.csv)), toàn bộ bảng CSV `table2_*.csv` & hình `contours_*.png`.
+  - Bổ sung ưu tiên nạp `mobilenetv2_unet_2d_fp32.onnx` song song `light_multitask_unet_2d_fp32.onnx` vào [app/main_app.py](file:///d:/ComputerVision/app/main_app.py), [app/desktop_app.py](file:///d:/ComputerVision/app/desktop_app.py), [edge/edge_app.py](file:///d:/ComputerVision/edge/edge_app.py), [scripts/deploy_to_android.ps1](file:///d:/ComputerVision/scripts/deploy_to_android.ps1) và [scripts/build_desktop_exe.bat](file:///d:/ComputerVision/scripts/build_desktop_exe.bat).
+- **Dữ liệu & Phát hiện ảnh trùng:** tạo lại bằng `prepare_data.py` của nhóm (`2574/485/505`, 0 bệnh nhân trùng tập, 0 mask u rỗng). Phát hiện 500 ảnh `no_tumor` chỉ có **297 ảnh khác nhau** (`41/75` ở Test và `45/75` ở Val có ảnh trùng trong Train) → đã đánh dấu trong `data/splits/manifest.csv` và lọc khi huấn luyện/đánh giá khoanh vùng.
+- **Kết quả Test Khoanh vùng & Đa nhiệm (430 ảnh có u, 50 ảnh không u đã lọc trùng, seed 42, train CPU)** ([outputs/tables/table2_segmentation.csv](file:///d:/ComputerVision/outputs/tables/table2_segmentation.csv)):
+
+| Cấu hình | Tham số | Epoch | Dice | KTC 95% | IoU | HD95 trung vị | Pixel báo nhầm | Accuracy phân loại |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| A. U-Net nhẹ, không CLAHE | 0.92 M | 15 | 72.00% | 65.7-78.0 | 62.22% | 11.4 px | 0.58% | - |
+| B. U-Net nhẹ, CLAHE | 0.92 M | 15 | 73.17% | 67.6-78.4 | 63.36% | 10.7 px | 0.76% | - |
+| C. `light_multitask_unet` | 0.99 M | 15 | 69.60% | 63.0-76.0 | 59.76% | 11.4 px | 0.31% | 87.92% |
+| D. `standard_unet` | 31.04 M | 15 | 72.38% | 66.0-78.5 | 62.44% | 11.1 px | 0.72% | - |
+| E. Encoder MobileNetV2 | 2.04 M | 15 | 77.67% | 72.3-82.7 | 68.46% | 6.0 px | 0.05% | 93.12% |
+| **F. Như E, tăng cường mạnh** | **2.04 M** | **30** | **78.47%** | **73.4-83.4** | **69.33%** | **5.7 px** | **0.12%** | **95.62%** |
+
+- **So sánh từng cặp (chênh lệch Dice, KTC 95% lấy mẫu lại theo bệnh nhân):**
+  - CLAHE (B - A): `+1.2` điểm (`-0.4` đến `+3.0`), chưa đủ bằng chứng là có tác dụng.
+  - Đa nhiệm (C - B): `-3.6` điểm (`-5.8` đến `-1.6`), thêm nhánh phân loại làm giảm Dice ở bản nhẹ.
+  - U-Net chuẩn so với bản nhẹ (D - B): `-0.8` điểm (`-2.9` đến `+1.3`), bản nhẹ không thua dù ít tham số hơn ~34 lần.
+  - Encoder huấn luyện sẵn (E - C): **`+8.1` điểm** (`+4.4` đến `+12.2`), cải thiện rõ nhất.
+  - F - E: `+0.8` điểm (`-0.6` đến `+2.4`), tăng ổn định phân loại lên `95.62%`.
+- **Theo loại u (F):** `meningioma 90.1%`, `pituitary 88.5%`, `glioma 67.0%` (viền mờ kéo Dice chung xuống dưới 80%).
+- **Ghép 2 nhánh phân loại + khoanh vùng** (xóa mask nếu báo `no_tumor`): báo động giả giảm từ `12/50` xuống **`0/50`**, Dice không đổi (F).
 
 #### 2. Những gì ĐANG TRIỂN KHAI (In Progress 🔄)
-- Phát hiện nhánh từ xa `origin/dau-muc-2` trên GitHub; sẵn sàng đối chiếu mã nguồn kiến trúc `mobilenetv2_unet` và đánh giá định lượng bộ trọng số vừa kéo về.
+- Dice chung đạt `78.47%` (còn thiếu `1.53%` so với mục tiêu `80%`), sẵn sàng đẩy lên GPU Quadro T1000 chạy thêm epoch & 2–3 seed.
 
 #### 3. Những gì CHƯA LÀM ĐƯỢC / KẾ HOẠCH TIẾP THEO (Pending / Backlog ⏳)
-- [ ] Đối chiếu/hợp nhất mã nguồn từ `origin/dau-muc-2` (nếu cần nạp trực tiếp các file `.pth` của `mobilenetv2_unet` & `light_unet`).
-- [ ] Chấm đánh giá các file `.onnx`/`.pth` Đầu mục 2 trên tập `Test PID` và đẩy bản `.onnx` thật sang `Redmi Note 8` + đóng gói `.exe`.
-- [ ] Tiếp tục GĐ 5 (Đường cong "Điểm vàng" & `Federated Learning`) và hoàn thiện Báo cáo NCKH.
+- [ ] Fine-tune / chạy lại cấu hình F trên GPU **Quadro T1000** (2–3 seed, 45–60 epoch) để vượt mốc `Dice > 80%`.
+- [ ] Tính lại Accuracy của 4 mô hình phân loại (Phiên 7) trên Test đã lọc ảnh trùng theo `manifest.csv`.
+- [ ] `Grad-CAM Energy-in-Mask` ở tầng đáy `8×8` chỉ đạt `3.3%` (F) / `4.1%` (C) ≈ diện tích u trung bình (`2.27%`) → dùng trực tiếp **Mask xác suất U-Net + Contour** làm giải thích XAI chính.
+- [ ] Chạy lại `export_and_benchmark_onnx.py` (cập nhật lại các file `_int8.onnx` & `_cls_*.onnx` từ trọng số thật) và đo bổ sung `mobilenetv2_unet_2d_fp32.onnx` trên **`Redmi Note 8`**.
 
 ---
 
@@ -240,10 +256,10 @@
 | :--- | :--- | :---: | :--- |
 | **GĐ 0** | Chốt đề tài, họp GVHD định hướng 4 tháng & Khởi tạo Git/Codebase | ✅ **Hoàn thành** | Đã họp GVHD (03/11): Chốt 3.564 ảnh 2D, Nén mô hình + Mở rộng FL |
 | **GĐ 1A** | Cài đặt `.venv` (Python 3.11 + CUDA GPU) & Kiểm thử luồng dữ liệu 2D | ✅ **Hoàn thành** | Đã nhận GPU Quadro T1000 & chạy thông suốt toàn bộ code |
-| **GĐ 1B** | Tải & Chuẩn hóa MRI 2D bệnh nhân thật (Percentile Clip + Brain Crop + Mask) | ✅ **Hoàn thành** | **3.564 ảnh & Mask 2D thật** (`Train: 2574`, `Val: 485`, `Test: 505`, `0/430` mask lỗi) |
+| **GĐ 1B** | Tải & Chuẩn hóa MRI 2D bệnh nhân thật (Percentile Clip + Brain Crop + Mask) | ✅ **Hoàn thành** | **3.564 ảnh & Mask 2D thật** (`Train: 2574`, `Val: 485`, `Test: 505`, `0/430` mask lỗi, có `manifest.csv` lọc trùng) |
 | **GĐ 2** | Nắm vững lý thuyết căn bản + Huấn luyện Phân loại CNN 2D trên dữ liệu thật | ✅ **Hoàn thành** | Đã train 4 model trên T1000: `MobileNetV2 93.86%`, `ResNet18 94.26%`, `ResNet50 95.05%` |
-| **GĐ 3** | Huấn luyện Khoanh vùng U-Net 2D & Tìm "Điểm vàng" nén mô hình | 🔄 **Đang triển khai** | Đã đồng bộ 5 `.pth` + 2 `.onnx` Đầu mục 2 từ Drive vào `outputs/checkpoints/` |
-| **GĐ 4** | Tích hợp Đa nhiệm + Đo diện tích u + Bản đồ nhiệt Grad-CAM | ✅ **Khung code xong** | Đã đồng bộ `mri_io.py`, `gradcam.py`, `metrics.py`; chờ trọng số thật |
+| **GĐ 3** | Huấn luyện Khoanh vùng U-Net 2D & Tìm "Điểm vàng" nén mô hình | 🔄 **Đang triển khai** | Đã hợp nhất 6 cấu hình A–F + 7 file trọng số thật (F: Dice `78.47%`, Acc `95.62%`); chờ chạy GPU >80% & quét `base_filters` |
+| **GĐ 4** | Tích hợp Đa nhiệm + Đo diện tích u + Bản đồ nhiệt Grad-CAM | 🔄 **Đang triển khai** | Đa nhiệm & đo diện tích u đã chạy với trọng số thật trên Web/Desktop/Edge; Grad-CAM đáy `8×8` cần phân tích rõ hạn chế |
 | **GĐ 5** | Xuất chuẩn ONNX (tự nạp checkpoint), nén INT8 & Mở rộng Federated Learning | 🔄 **Đã xong bước 1** | `export_and_benchmark_onnx.py` đã tự nạp `best_*.pth`; chờ chạy lại sau train |
 | **GĐ 6** | Ứng dụng Nguyên mẫu (Web + Desktop `.exe` + Edge ARM64 2 chế độ) & Báo cáo | 🔄 **Đang triển khai** | Đã chạy & đo thực tế thành công trên `Redmi Note 8` (`242 ms` vs `3.175 ms` Baseline) |
 

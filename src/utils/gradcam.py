@@ -95,3 +95,35 @@ def generate_gradcam_2d(
     finally:
         h_f.remove()
         h_b.remove()
+
+
+def gradcam_energy_in_mask(
+    model: nn.Module,
+    input_tensor: torch.Tensor,
+    target_layer: nn.Module,
+    gt_mask: np.ndarray,
+    target_class: int,
+) -> float:
+    """
+    Grad-CAM Energy-in-Mask: phần năng lượng bản đồ nhiệt của lớp target_class nằm trong vùng u bác sĩ vẽ (0 đến 1).
+    So với tỷ lệ diện tích u (mức đạt được nếu bản đồ nhiệt rải đều) để biết mô hình có nhìn đúng chỗ không.
+    """
+    captured = []
+
+    def hook(_module, _inp, output):
+        output.retain_grad()
+        captured.append(output)
+
+    handle = target_layer.register_forward_hook(hook)
+    try:
+        _, cls_logits = model(input_tensor)
+    finally:
+        handle.remove()
+    model.zero_grad()
+    cls_logits[0, target_class].backward()
+    act, grad = captured[0][0].detach(), captured[0].grad[0]
+    cam = torch.relu((grad.mean(dim=(1, 2), keepdim=True) * act).sum(dim=0)).cpu().numpy()
+    model.zero_grad()
+    cam = cv2.resize(cam, (gt_mask.shape[1], gt_mask.shape[0]))
+    total = float(cam.sum())
+    return float(cam[gt_mask > 0].sum()) / total if total > 0 else 0.0

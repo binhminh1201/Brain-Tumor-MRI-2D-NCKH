@@ -44,10 +44,12 @@ PANEL_SIZE = 256
 BAR_W, BAR_H = 340, 18
 
 DEFAULT_ONNX_CANDIDATES = [
+    BASE_DIR / "outputs" / "checkpoints" / "mobilenetv2_unet_2d_fp32.onnx",
     BASE_DIR / "outputs" / "checkpoints" / "light_multitask_unet_2d_fp32.onnx",
     BASE_DIR / "outputs" / "checkpoints" / "light_multitask_unet_2d_int8.onnx",
     BASE_DIR / "outputs" / "checkpoints" / "mobilenet_v2_cls_fp32.onnx",
     BASE_DIR / "outputs" / "checkpoints" / "mobilenet_v2_cls_int8.onnx",
+    BASE_DIR / "model" / "mobilenetv2_unet_2d_fp32.onnx",
     BASE_DIR / "model" / "light_multitask_unet_2d_fp32.onnx",
     BASE_DIR / "model" / "mobilenet_v2_cls_fp32.onnx",
 ]

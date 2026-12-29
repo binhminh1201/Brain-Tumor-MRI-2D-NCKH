@@ -51,6 +51,7 @@ Write-Host "[*] Đang đẩy mã nguồn Edge & src/mri_io.py..."
 # 4. Đẩy các model ONNX
 $ckptDir = Join-Path $RepoRoot "outputs\checkpoints"
 $models = @(
+    "mobilenetv2_unet_2d_fp32.onnx",
     "light_multitask_unet_2d_fp32.onnx",
     "light_multitask_unet_2d_int8.onnx",
     "mobilenet_v2_cls_fp32.onnx",

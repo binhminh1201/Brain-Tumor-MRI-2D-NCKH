@@ -5,12 +5,14 @@ Module xây dựng kiến trúc Khoanh vùng 2D U-Net & Multi-Task U-Net (Giai �
    - Nhánh 1 (Segmentation Mask): Tách viền khối u theo từng pixel 2D.
    - Nhánh 2 (Classification Head): Phân loại 4 lớp u ngay từ tầng Bottleneck.
    -> Cực kỳ phù hợp để triển khai trên thiết bị hạn chế (chỉ cần 1 mô hình duy nhất, xuất chuẩn ONNX mượt mà).
+3. MobileNetV2MultiTaskUNet2D: Bản mở rộng, Encoder là MobileNetV2 đã huấn luyện sẵn trên ImageNet, cùng 2 nhánh đầu ra.
 """
 
 from typing import Tuple, Union
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+from torchvision.models import mobilenet_v2
 
 from src.config import NUM_CLASSES
 
@@ -202,3 +204,69 @@ class LightweightMultiTaskUNet2D(nn.Module):
             return seg_logits, cls_logits
 
         return seg_logits
+
+
+MOBILENETV2_IMAGENET_URL = "https://huggingface.co/timm/mobilenetv2_100.ra_in1k/resolve/main/pytorch_model.bin"
+
+
+class MobileNetV2MultiTaskUNet2D(nn.Module):
+    """
+    U-Net đa nhiệm dùng Encoder MobileNetV2 (transfer learning), giữ kiểu Decoder nhẹ và 2 đầu ra
+    như LightweightMultiTaskUNet2D nên thay thế trực tiếp được trong app và khi xuất ONNX.
+    """
+
+    def __init__(self, seg_out_channels: int = 1, num_classes: int = NUM_CLASSES, pretrained: bool = False):
+        super().__init__()
+        encoder = mobilenet_v2(weights=None)
+        if pretrained:
+            # Trọng số timm (Apache-2.0) có cùng thứ tự lớp với torchvision, chỉ khác tên khóa
+            state = torch.hub.load_state_dict_from_url(
+                MOBILENETV2_IMAGENET_URL, map_location="cpu", file_name="timm_mobilenetv2_100_ra_in1k.pth", weights_only=True
+            )
+            source = [v for k, v in state.items() if "num_batches_tracked" not in k]
+            target = encoder.state_dict()
+            keys = [k for k in target if "num_batches_tracked" not in k]
+            if [target[k].shape for k in keys] != [v.shape for v in source]:
+                raise RuntimeError("Trọng số MobileNetV2 không khớp kiến trúc torchvision")
+            target.update(zip(keys, source))
+            encoder.load_state_dict(target)
+        features = encoder.features
+
+        self.stem = DoubleConv2D(3, 16)  # 256x256, giữ chi tiết viền
+        self.enc1 = features[0:2]  # 128x128, 16 kênh
+        self.enc2 = features[2:4]  # 64x64, 24 kênh
+        self.enc3 = features[4:7]  # 32x32, 32 kênh
+        self.enc4 = features[7:14]  # 16x16, 96 kênh
+        self.bot = features[14:18]  # 8x8, 320 kênh
+
+        self.cls_head = nn.Sequential(
+            nn.AdaptiveAvgPool2d((1, 1)),
+            nn.Flatten(),
+            nn.Linear(320, 128),
+            nn.ReLU(inplace=True),
+            nn.Dropout(0.2),
+            nn.Linear(128, num_classes),
+        )
+
+        self.up = nn.Upsample(scale_factor=2, mode="bilinear", align_corners=False)
+        self.conv_up1 = LightDoubleConv2D(320 + 96, 192)
+        self.conv_up2 = LightDoubleConv2D(192 + 32, 96)
+        self.conv_up3 = LightDoubleConv2D(96 + 24, 64)
+        self.conv_up4 = LightDoubleConv2D(64 + 16, 32)
+        self.conv_up5 = LightDoubleConv2D(32 + 16, 16)
+        self.outc = nn.Conv2d(16, seg_out_channels, kernel_size=1)
+
+    def forward(self, x: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
+        x0 = self.stem(x)
+        x1 = self.enc1(x)
+        x2 = self.enc2(x1)
+        x3 = self.enc3(x2)
+        x4 = self.enc4(x3)
+        b = self.bot(x4)
+
+        u = self.conv_up1(torch.cat([self.up(b), x4], dim=1))
+        u = self.conv_up2(torch.cat([self.up(u), x3], dim=1))
+        u = self.conv_up3(torch.cat([self.up(u), x2], dim=1))
+        u = self.conv_up4(torch.cat([self.up(u), x1], dim=1))
+        u = self.conv_up5(torch.cat([self.up(u), x0], dim=1))
+        return self.outc(u), self.cls_head(b)

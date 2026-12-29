@@ -177,6 +177,7 @@ class DualModeEdgeRuntime:
 
         models = self.list_models()
         preferred = [
+            "mobilenetv2_unet_2d_fp32.onnx",
             "light_multitask_unet_2d_fp32.onnx",
             "light_multitask_unet_2d_int8.onnx",
             "mobilenet_v2_cls_fp32.onnx",

@@ -1,0 +1,7 @@
+﻿Run_Name,Model,Base_Filters,Params_M,Ckpt_MB,Epochs,Train_Min,Test_Tumor_Dice,Test_Tumor_IoU,Test_NoTumor_FP_Pct,Test_NoTumor_Spec_Pct,Test_Cls_Acc,Test_Cls_MacroF1
+mobilenetv2_unet,mobilenetv2_unet,,2.036,8.05,15,56.65,77.68,68.47,0.05,92.0,93.12,92.93
+mobilenetv2_unet_strongaug,mobilenetv2_unet,,2.036,8.05,30,107.41,78.54,69.36,0.132,88.0,95.83,95.6
+light_multitask_unet,light_multitask_unet,32.0,0.99,3.9,15,81.14,69.65,59.82,0.312,74.0,87.92,87.41
+light_unet,light_unet,32.0,0.923,3.64,15,74.95,73.17,63.35,0.76,42.0,,
+light_unet_noclahe,light_unet,32.0,0.923,3.64,15,70.33,72.01,62.21,0.588,52.0,,
+standard_unet,standard_unet,64.0,31.038,118.48,15,122.4,72.37,62.43,0.719,56.0,,

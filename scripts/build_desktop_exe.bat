@@ -15,6 +15,7 @@ pyinstaller --noconfirm --clean --windowed ^
   --exclude-module torchvision ^
   --exclude-module matplotlib ^
   --exclude-module streamlit ^
+  --add-data "outputs\checkpoints\mobilenetv2_unet_2d_fp32.onnx;outputs\checkpoints" ^
   --add-data "outputs\checkpoints\light_multitask_unet_2d_fp32.onnx;outputs\checkpoints" ^
   --add-data "outputs\checkpoints\mobilenet_v2_cls_fp32.onnx;outputs\checkpoints" ^
   --collect-all onnxruntime ^

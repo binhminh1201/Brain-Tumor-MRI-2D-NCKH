@@ -153,6 +153,8 @@ class BrainMRISegmentationDataset(Dataset):
         augment: bool = False,
         normalize_imagenet: bool = True,
         cache_in_ram: bool = True,
+        exclude: Optional[set] = None,
+        strong_augment: bool = False,
     ):
         self.images_dir = Path(images_dir)
         self.masks_dir = Path(masks_dir)
@@ -160,10 +162,13 @@ class BrainMRISegmentationDataset(Dataset):
         self.image_size = image_size
         self.use_clahe = use_clahe
         self.augment = augment
+        self.strong_augment = strong_augment
         self.normalize_imagenet = normalize_imagenet
         self.cache_in_ram = cache_in_ram
 
         self.image_paths = sorted(list(self.images_dir.glob("*.png")) + list(self.images_dir.glob("*.jpg")))
+        if exclude:
+            self.image_paths = [p for p in self.image_paths if p.name not in exclude]
         self._cache = {}
         if self.cache_in_ram:
             for idx, img_path in enumerate(self.image_paths):
@@ -193,6 +198,22 @@ class BrainMRISegmentationDataset(Dataset):
         image = _apply_random_jpeg_2d(image, p=0.5, q_low=70, q_high=95)
         return image, mask
 
+    def _strong_augment_pair_2d(self, image: np.ndarray, mask: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+        """Tăng cường mạnh (áp dụng thêm sau _augment_pair_2d): co giãn, tịnh tiến, xoay rộng hơn, gamma và nhiễu Gauss."""
+        if np.random.rand() < 0.7:
+            h, w = image.shape[:2]
+            mat = cv2.getRotationMatrix2D((w / 2, h / 2), np.random.uniform(-15, 15), np.random.uniform(0.8, 1.25))
+            mat[:, 2] += np.random.uniform(-0.08, 0.08, 2) * (w, h)
+            image = cv2.warpAffine(image, mat, (w, h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=0)
+            mask = cv2.warpAffine(mask, mat, (w, h), flags=cv2.INTER_NEAREST, borderMode=cv2.BORDER_CONSTANT, borderValue=0)
+        if np.random.rand() < 0.5:
+            lut = (255.0 * (np.arange(256) / 255.0) ** np.random.uniform(0.7, 1.4)).astype(np.uint8)
+            image = cv2.LUT(image, lut)
+        if np.random.rand() < 0.3:
+            noise = np.random.normal(0.0, np.random.uniform(2, 8), image.shape)
+            image = np.where(image > 0, np.clip(image + noise, 0, 255), 0).astype(np.uint8)
+        return image, mask
+
     def __getitem__(self, idx: int) -> Tuple[torch.Tensor, torch.Tensor, int]:
         img_path = self.image_paths[idx]
         if idx in self._cache:
@@ -210,6 +231,8 @@ class BrainMRISegmentationDataset(Dataset):
 
         if self.augment:
             image, mask = self._augment_pair_2d(image, mask)
+            if self.strong_augment:
+                image, mask = self._strong_augment_pair_2d(image, mask)
 
         tensor_img, _ = preprocess_mri_2d(
             image,

@@ -5,6 +5,8 @@ Kịch bản chuẩn bị dữ liệu MRI 2D (Giai đoạn 1):
      cho 3 loại u: Meningioma, Glioma, Pituitary + Mã bệnh nhân PID).
    - Bộ dữ liệu 2: Sartaj Brain Tumor Classification MRI Dataset (Bổ sung ảnh MRI 2D lớp Bình thường 'no_tumor'
      và tăng cường 4 lớp phân loại).
+   - `--source hf`: lấy bộ dữ liệu 1 từ bản sao trên Hugging Face khi Figshare chặn tải tự động.
+   - Ghi `data/splits/manifest.csv` (tập, lớp, mã bệnh nhân, ảnh trùng) cho Đầu mục 2. Số ảnh và cách chia không đổi.
 2. Chế độ `--create-demo`: Tự động sinh bộ dữ liệu ảnh MRI 2D giả lập để kiểm thử nhanh luồng code.
 """
 
@@ -18,6 +20,8 @@ import zipfile
 import cv2
 import h5py
 import numpy as np
+import pandas as pd
+from scipy.sparse.csgraph import connected_components
 from tqdm import tqdm
 
 # Thêm thư mục gốc vào sys.path
@@ -34,6 +38,12 @@ FIGSHARE_FILES = [
     ("brainTumorDataPublic_1533-2298.zip", "https://ndownloader.figshare.com/files/3381293"),
     ("brainTumorDataPublic_2299-3064.zip", "https://ndownloader.figshare.com/files/3381302"),
 ]
+
+# Bản sao cùng 3.064 ảnh + mask + mã bệnh nhân (CC BY 4.0), một file parquet 292 MB
+HF_MIRROR = (
+    "train.parquet",
+    "https://huggingface.co/datasets/chehablab/JCBTD/resolve/main/data/train-00000-of-00001.parquet",
+)
 
 SARTAJ_GITHUB_ZIP = (
     "sartaj_brain_mri.zip",
@@ -80,7 +90,55 @@ def read_pid_from_h5(cjdata) -> str:
         return "unknown"
 
 
-def download_and_prepare_real_mri_2d(max_figshare_zips: int = 4) -> None:
+def iter_figshare_mat(mat_files: list):
+    """Đọc từng file .mat gốc: (mã ảnh, nhãn, mã bệnh nhân, ảnh, mask)."""
+    for mat_path in tqdm(mat_files, desc="Xử lý Figshare .mat"):
+        if mat_path.name == "cvind.mat":
+            continue
+        try:
+            with h5py.File(mat_path, "r") as f:
+                cjdata = f["cjdata"]
+                item = (
+                    mat_path.stem,
+                    int(cjdata["label"][0][0]),
+                    read_pid_from_h5(cjdata),
+                    np.array(cjdata["image"]).T,
+                    np.array(cjdata["tumorMask"]).T,
+                )
+        except Exception as e:
+            print(f"[!] Bỏ qua file lỗi {mat_path.name}: {e}")
+            continue
+        yield item
+
+
+def iter_hf_mirror(parquet_path: Path):
+    """Đọc từng lát cắt từ bản sao Hugging Face, theo đúng thứ tự file .mat gốc để giữ nguyên cách chia tập."""
+    df = pd.read_parquet(parquet_path).sort_values("slice_id")
+    for row in tqdm(df.itertuples(), total=len(df), desc="Xử lý bản sao Hugging Face"):
+        image = cv2.imdecode(np.frombuffer(row.image["bytes"], np.uint8), cv2.IMREAD_GRAYSCALE)
+        mask = cv2.imdecode(np.frombuffer(row.mask["bytes"], np.uint8), cv2.IMREAD_GRAYSCALE)
+        # Bản sao này lưu ảnh nằm nghiêng (mũi hướng sang trái); chuyển vị để đầu đứng thẳng
+        yield str(row.slice_id), int(row.label), str(row.patient_id), image.T, mask.T
+
+
+def find_duplicate_images(images: list, threshold: float = 0.98) -> list:
+    """
+    Bộ no_tumor của Sartaj có nhiều ảnh trùng hoặc gần trùng, nhiều cặp nằm ở cả Train lẫn Test.
+    Hai ảnh có tương quan > threshold (ở cỡ 32x32) được coi là một. Trả về, với mỗi ảnh, chỉ số ảnh đầu tiên cùng nhóm.
+    """
+    vecs = np.stack([
+        cv2.resize(cv2.resize(im, IMAGE_SIZE, interpolation=cv2.INTER_AREA), (32, 32), interpolation=cv2.INTER_AREA)
+        .ravel().astype(np.float64)
+        for im in images
+    ])
+    vecs -= vecs.mean(1, keepdims=True)
+    vecs /= np.maximum(np.linalg.norm(vecs, axis=1, keepdims=True), 1e-9)
+    _, group = connected_components(vecs @ vecs.T > threshold)
+    _, first = np.unique(group, return_index=True)
+    return first[group].tolist()
+
+
+def download_and_prepare_real_mri_2d(max_figshare_zips: int = 4, source: str = "figshare") -> None:
     """
     Tải bộ dữ liệu thật từ Figshare (3.064 ảnh MRI 2D + Mask bác sĩ vẽ)
     kết hợp bộ dữ liệu Sartaj MRI 2D (bổ sung lớp 'no_tumor' - Không có khối u),
@@ -92,16 +150,20 @@ def download_and_prepare_real_mri_2d(max_figshare_zips: int = 4) -> None:
     figshare_mat_dir.mkdir(parents=True, exist_ok=True)
     sartaj_raw_dir.mkdir(parents=True, exist_ok=True)
 
-    # 1. Tải và giải nén các gói dữ liệu Figshare (.mat)
-    existing_mats = list(figshare_mat_dir.rglob("*.mat"))
-    if len(existing_mats) < 3000:
-        for fname, url in FIGSHARE_FILES[:max_figshare_zips]:
-            zip_path = figshare_raw_dir / fname
-            download_file_with_progress(url, zip_path)
-            with zipfile.ZipFile(zip_path, "r") as zf:
-                zf.extractall(figshare_mat_dir)
+    # 1. Tải bộ dữ liệu có u: bản gốc Figshare (.mat) hoặc bản sao Hugging Face
+    if source == "hf":
+        parquet_path = RAW_DATA_DIR / "jcbtd_hf" / HF_MIRROR[0]
+        download_file_with_progress(HF_MIRROR[1], parquet_path)
     else:
-        print(f"[✓] Đã có sẵn {len(existing_mats)} file .mat Figshare tại: {figshare_mat_dir}")
+        existing_mats = list(figshare_mat_dir.rglob("*.mat"))
+        if len(existing_mats) < 3000:
+            for fname, url in FIGSHARE_FILES[:max_figshare_zips]:
+                zip_path = figshare_raw_dir / fname
+                download_file_with_progress(url, zip_path)
+                with zipfile.ZipFile(zip_path, "r") as zf:
+                    zf.extractall(figshare_mat_dir)
+        else:
+            print(f"[✓] Đã có sẵn {len(existing_mats)} file .mat Figshare tại: {figshare_mat_dir}")
 
     # 2. Tải và giải nén bộ dữ liệu Sartaj (để lấy ảnh MRI 2D thật lớp 'no_tumor')
     sartaj_zip_path = sartaj_raw_dir / SARTAJ_GITHUB_ZIP[0]
@@ -118,31 +180,23 @@ def download_and_prepare_real_mri_2d(max_figshare_zips: int = 4) -> None:
     figshare_map = FIGSHARE_LABELS
     label_idx_map = {name: i for i, name in enumerate(CLASS_NAMES)}
 
-    mat_files = sorted(list(figshare_mat_dir.rglob("*.mat")), key=lambda p: int(p.stem) if p.stem.isdigit() else p.stem)
-    print(f"[*] Đang trích xuất {len(mat_files)} hồ sơ MRI 2D + Mask từ Figshare...")
+    if source == "hf":
+        tumor_items = iter_hf_mirror(parquet_path)
+    else:
+        mat_files = sorted(list(figshare_mat_dir.rglob("*.mat")), key=lambda p: int(p.stem) if p.stem.isdigit() else p.stem)
+        print(f"[*] Đang trích xuất {len(mat_files)} hồ sơ MRI 2D + Mask từ Figshare...")
+        tumor_items = iter_figshare_mat(mat_files)
 
     labels_per_split = {"train": {}, "val": {}, "test": {}}
     stats_counts = {s: {c: 0 for c in CLASS_NAMES} for s in ["train", "val", "test"]}
+    manifest = []
 
     # Chia theo nhóm bệnh nhân (PID) hoặc định hướng cố định để chống Data Leakage
     patient_to_split = {}
     np.random.seed(42)
 
-    for i, mat_path in enumerate(tqdm(mat_files, desc="Xử lý Figshare .mat")):
-        if mat_path.name == "cvind.mat":
-            continue
-        try:
-            with h5py.File(mat_path, "r") as f:
-                cjdata = f["cjdata"]
-                label_code = int(cjdata["label"][0][0])
-                class_name = figshare_map[label_code]
-                pid = read_pid_from_h5(cjdata)
-
-                image = np.array(cjdata["image"]).T
-                mask = np.array(cjdata["tumorMask"]).T
-        except Exception as e:
-            print(f"[!] Bỏ qua file lỗi {mat_path.name}: {e}")
-            continue
+    for stem, label_code, pid, image, mask in tumor_items:
+        class_name = figshare_map[label_code]
 
         # Gán mỗi bệnh nhân (PID) vào cố định 1 tập (Train 70% / Val 15% / Test 15%)
         if pid not in patient_to_split:
@@ -163,24 +217,27 @@ def download_and_prepare_real_mri_2d(max_figshare_zips: int = 4) -> None:
         for d in (cls_dir, seg_img_dir, seg_mask_dir):
             d.mkdir(parents=True, exist_ok=True)
 
-        fname = f"{class_name}_fig_{mat_path.stem}.png"
+        fname = f"{class_name}_fig_{stem}.png"
         cv2.imwrite(str(cls_dir / fname), image_256)
         cv2.imwrite(str(seg_img_dir / fname), image_256)
         cv2.imwrite(str(seg_mask_dir / fname), mask_256)
 
         labels_per_split[split][fname] = label_idx_map[class_name]
         stats_counts[split][class_name] += 1
+        manifest.append((fname, split, class_name, pid, "figshare", ""))
 
     # 4. Bổ sung ảnh MRI 2D thật lớp 'no_tumor' (Bình thường) từ bộ Sartaj
     no_tumor_imgs = sorted(list(sartaj_extract_dir.rglob("no_tumor/*.jpg")) + list(sartaj_extract_dir.rglob("no_tumor/*.png")))
     print(f"[*] Đang xử lý {len(no_tumor_imgs)} ảnh MRI 2D thật lớp 'no_tumor' (Não bình thường)...")
 
+    raw_grays = {}
     empty_mask_256 = np.zeros(IMAGE_SIZE, dtype=np.uint8)
     for idx, img_path in enumerate(tqdm(no_tumor_imgs, desc="Xử lý ảnh No Tumor")):
         try:
             img_gray = read_image_unicode_gray(img_path)
         except FileNotFoundError:
             continue
+        raw_grays[idx] = img_gray
         # Áp dụng cùng pipeline chuẩn hóa (clip_normalize + medianBlur + brain_bbox + crop_pad_square)
         # để thu hẹp khoảng cách phân bố (Domain Shift) giữa nguồn JPG (Sartaj) và .mat (Figshare)
         img_256, _ = standardize_mri_and_mask_2d(
@@ -203,6 +260,13 @@ def download_and_prepare_real_mri_2d(max_figshare_zips: int = 4) -> None:
 
         labels_per_split[split][fname] = 0
         stats_counts[split]["no_tumor"] += 1
+        manifest.append((fname, split, "no_tumor", f"sartaj_{idx:04d}", "sartaj", ""))
+
+    # Đánh dấu ảnh no_tumor trùng nhau (không xóa, để bộ dữ liệu của Đầu mục 1 giữ nguyên)
+    kept = list(raw_grays)
+    first_of = {f"no_tumor_sartaj_{i:04d}.png": f"no_tumor_sartaj_{kept[j]:04d}.png"
+                for i, j in zip(kept, find_duplicate_images(list(raw_grays.values())))}
+    manifest = [(*m[:5], first_of[m[0]] if first_of.get(m[0], m[0]) != m[0] else "") for m in manifest]
 
     # Lưu file labels.json cho từng tập và thống kê tổng hợp
     for split in ["train", "val", "test"]:
@@ -210,6 +274,10 @@ def download_and_prepare_real_mri_2d(max_figshare_zips: int = 4) -> None:
         lbl_path.write_text(json.dumps(labels_per_split[split], indent=2), encoding="utf-8")
 
     SPLITS_DIR.mkdir(parents=True, exist_ok=True)
+    df = pd.DataFrame(manifest, columns=["file", "split", "class", "pid", "source", "duplicate_of"])
+    df.to_csv(SPLITS_DIR / "manifest.csv", index=False)
+    print(f"[+] Ảnh no_tumor trùng với ảnh khác (được đánh dấu trong manifest.csv): {(df.duplicate_of != '').sum()}")
+
     summary_payload = {
         **stats_counts,
         "_preprocessing": "clip_normalize(1,99.5) -> medianBlur(3) -> brain_bbox_otsu -> crop_pad_square(256x256)",
@@ -277,12 +345,15 @@ def generate_synthetic_mri_2d_dataset(num_samples_per_class: int = 25) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Chuẩn bị dữ liệu MRI 2D cho đề tài NCKH")
     parser.add_argument("--download-real", action="store_true", help="Tải và giải nén bộ dữ liệu MRI 2D thật (Figshare + Sartaj)")
+    parser.add_argument("--source", choices=["figshare", "hf"], default="figshare", help="hf: bản sao Hugging Face khi Figshare chặn tải")
     parser.add_argument("--max-zips", type=int, default=4, help="Số gói zip Figshare cần tải (1 đến 4, mặc định 4 = đủ 3064 ảnh)")
     parser.add_argument("--create-demo", action="store_true", help="Tạo dữ liệu MRI 2D mẫu để kiểm thử nhanh")
     parser.add_argument("--samples-per-class", type=int, default=30, help="Số ảnh mẫu mỗi lớp khi tạo demo")
     args = parser.parse_args()
 
     if args.download_real:
-        download_and_prepare_real_mri_2d(max_figshare_zips=args.max_zips)
-    else:
+        download_and_prepare_real_mri_2d(max_figshare_zips=args.max_zips, source=args.source)
+    elif args.create_demo:
         generate_synthetic_mri_2d_dataset(args.samples_per_class)
+    else:
+        parser.error("Hãy chọn --download-real hoặc --create-demo (cả hai đều ghi đè data/processed)")
